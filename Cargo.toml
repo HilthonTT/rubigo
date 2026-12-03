@@ -8,6 +8,7 @@ members = [
     "crates/neighbors",
     "crates/clustering",
     "crates/reduction",
+    "crates/preprocessing",
     "crates/svm",
     "crates/nn",
     "crates/vision",
@@ -29,6 +30,7 @@ rubigo-bayes = { path = "crates/bayes", version = "0.3.0" }
 rubigo-neighbors = { path = "crates/neighbors", version = "0.3.0" }
 rubigo-clustering = { path = "crates/clustering", version = "0.3.0" }
 rubigo-reduction = { path = "crates/reduction", version = "0.3.0" }
+rubigo-preprocessing = { path = "crates/preprocessing", version = "0.3.0" }
 rubigo-svm = { path = "crates/svm", version = "0.3.0" }
 rubigo-nn = { path = "crates/nn", version = "0.3.0" }
 rubigo-vision = { path = "crates/vision", version = "0.3.0" }

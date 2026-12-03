@@ -49,6 +49,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rubigo-preprocessing"
+version = "0.3.0"
+dependencies = [
+ "rubigo-core",
+]
+
+[[package]]
 name = "rubigo-reduction"
 version = "0.3.0"
 dependencies = [
