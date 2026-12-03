@@ -1,0 +1,14 @@
+[package]
+name = "rubigo-clustering"
+description = "Clustering for Rubigo: k-means, DBSCAN, Gaussian mixtures and agglomerative clustering."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rubigo-core.workspace = true
+
+[lints]
+workspace = true

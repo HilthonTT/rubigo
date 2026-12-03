@@ -17,6 +17,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rubigo-clustering"
+version = "0.3.0"
+dependencies = [
+ "rubigo-core",
+]
+
+[[package]]
 name = "rubigo-core"
 version = "0.3.0"
 
