@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/nn", "crates/classifier", "crates/cli"]
+members = ["crates/core", "crates/nn", "crates/classifier", "crates/cli"]
 
 [workspace.package]
 version = "0.2.0"
@@ -10,6 +10,7 @@ license = "MIT"
 repository = "https://github.com/HilthonTT/pawnet"
 
 [workspace.dependencies]
+rubigo-core = { path = "crates/core" }
 pawnet-nn = { path = "crates/nn" }
 pawnet = { path = "crates/classifier" }
 

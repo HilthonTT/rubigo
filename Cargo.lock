@@ -19,3 +19,7 @@ dependencies = [
 [[package]]
 name = "pawnet-nn"
 version = "0.2.0"
+
+[[package]]
+name = "rubigo-core"
+version = "0.2.0"

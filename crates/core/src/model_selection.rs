@@ -1,0 +1,121 @@
+//! Cross-validation and hyperparameter search.
+
+use crate::dataset::Dataset;
+use crate::error::{Error, Result};
+use crate::traits::Fit;
+
+/// The scores of a k-fold cross-validation, one per fold.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CrossValidation {
+    pub scores: Vec<f64>,
+}
+
+impl CrossValidation {
+    pub fn mean(&self) -> f64 {
+        if self.scores.is_empty() {
+            return 0.0;
+        }
+        self.scores.iter().sum::<f64>() / self.scores.len() as f64
+    }
+
+    /// Sample standard deviation of the fold scores.
+    pub fn std(&self) -> f64 {
+        let n = self.scores.len();
+        if n < 2 {
+            return 0.0;
+        }
+        let m = self.mean();
+        (self.scores.iter().map(|s| (s - m) * (s - m)).sum::<f64>() / (n - 1) as f64).sqrt()
+    }
+}
+
+/// Fits `params` on `k − 1` folds and scores it on the remaining one, `k` times.
+///
+/// The dataset is not shuffled: shuffle it first if its records are ordered (e.g. by
+/// class). `score` receives the fitted model and the validation fold.
+pub fn cross_validate<T, P>(
+    params: &P,
+    dataset: &Dataset<T>,
+    k: usize,
+    score: impl Fn(&P::Object, &Dataset<T>) -> f64,
+) -> Result<CrossValidation>
+where
+    T: Clone,
+    P: Fit<T>,
+{
+    if k < 2 || k > dataset.nsamples() {
+        return Err(Error::invalid_parameter(format!(
+            "k-fold needs 2 ≤ k ≤ {} (the number of records), got {k}",
+            dataset.nsamples()
+        )));
+    }
+    let scores = dataset
+        .fold(k)
+        .iter()
+        .map(|(train, valid)| params.fit(train).map(|model| score(&model, valid)))
+        .collect::<Result<Vec<_>>>()?;
+    Ok(CrossValidation { scores })
+}
+
+/// Cross-validates every candidate and returns them with their results, best first
+/// (highest mean score).
+pub fn grid_search<T, P>(
+    candidates: Vec<P>,
+    dataset: &Dataset<T>,
+    k: usize,
+    score: impl Fn(&P::Object, &Dataset<T>) -> f64,
+) -> Result<Vec<(P, CrossValidation)>>
+where
+    T: Clone,
+    P: Fit<T>,
+{
+    let mut results = candidates
+        .into_iter()
+        .map(|p| cross_validate(&p, dataset, k, &score).map(|cv| (p, cv)))
+        .collect::<Result<Vec<_>>>()?;
+    results.sort_by(|a, b| b.1.mean().total_cmp(&a.1.mean()));
+    Ok(results)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::matrix::Matrix;
+    use crate::traits::Predict;
+
+    /// Predicts the most common class seen during fitting.
+    struct Majority;
+    struct MajorityModel(usize);
+
+    impl Fit<usize> for Majority {
+        type Object = MajorityModel;
+        fn fit(&self, d: &Dataset<usize>) -> Result<MajorityModel> {
+            let counts = d.class_counts();
+            let best = (0..counts.len())
+                .max_by_key(|&c| counts[c])
+                .ok_or(Error::EmptyDataset)?;
+            Ok(MajorityModel(best))
+        }
+    }
+
+    impl Predict<usize> for MajorityModel {
+        fn predict(&self, x: &Matrix) -> Vec<usize> {
+            vec![self.0; x.rows()]
+        }
+    }
+
+    #[test]
+    fn cross_validates_a_baseline() {
+        let d = Dataset::new(
+            Matrix::zeros(12, 1),
+            vec![0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
+        );
+        let cv = cross_validate(&Majority, &d, 4, |m, v| {
+            crate::metrics::accuracy(v.targets(), &m.predict(v.records()))
+        })
+        .unwrap();
+        assert_eq!(cv.scores.len(), 4);
+        assert!((cv.mean() - 2.0 / 3.0).abs() < 1e-12);
+        assert!(cross_validate(&Majority, &d, 1, |_, _| 0.0).is_err());
+    }
+}

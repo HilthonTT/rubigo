@@ -1,0 +1,275 @@
+//! Reading datasets from CSV files.
+//!
+//! ```
+//! # use rubigo_core::csv::Csv;
+//! let text = "length,width,species\n5.1,3.5,setosa\n7.0,3.2,versicolor\n";
+//! let data = Csv::parse(text, b',', true).unwrap().classification(None).unwrap();
+//! assert_eq!(data.nfeatures(), 2);
+//! assert_eq!(data.target_names(), ["setosa", "versicolor"]);
+//! ```
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use crate::dataset::Dataset;
+use crate::error::{Error, Result};
+use crate::matrix::Matrix;
+
+/// A parsed CSV table of text cells.
+#[derive(Clone, Debug)]
+pub struct Csv {
+    header: Vec<String>,
+    rows: Vec<Vec<String>>,
+    /// The file line each row came from, for error messages.
+    lines: Vec<usize>,
+}
+
+impl Csv {
+    /// Reads a file. The delimiter is `;` or a tab if the first line contains one and
+    /// no comma, otherwise `,`. A first line with any non-numeric cell is a header.
+    pub fn read(path: impl AsRef<Path>) -> Result<Self> {
+        let path = path.as_ref();
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| Error::parse(format!("cannot read {}: {e}", path.display())))?;
+        let first = text.lines().next().unwrap_or("");
+        let delimiter = if first.contains(',') {
+            b','
+        } else if first.contains(';') {
+            b';'
+        } else if first.contains('\t') {
+            b'\t'
+        } else {
+            b','
+        };
+        let has_header = split_line(first, delimiter)
+            .iter()
+            .any(|c| c.trim().parse::<f64>().is_err());
+        Self::parse(&text, delimiter, has_header)
+    }
+
+    /// Parses CSV text. Fields may be quoted with `"` (a doubled `""` is a quote); blank
+    /// lines and lines starting with `#` are skipped.
+    pub fn parse(text: &str, delimiter: u8, has_header: bool) -> Result<Self> {
+        let mut header = Vec::new();
+        let mut rows = Vec::new();
+        let mut lines = Vec::new();
+        for (number, line) in text.lines().enumerate().map(|(i, l)| (i + 1, l)) {
+            if line.trim().is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let cells: Vec<String> = split_line(line, delimiter)
+                .into_iter()
+                .map(|c| c.trim().to_string())
+                .collect();
+            if has_header && header.is_empty() {
+                header = cells;
+                continue;
+            }
+            let width = if header.is_empty() {
+                rows.first().map_or(cells.len(), Vec::len)
+            } else {
+                header.len()
+            };
+            if cells.len() != width {
+                return Err(Error::parse(format!(
+                    "line {number}: {} fields, expected {width}",
+                    cells.len()
+                )));
+            }
+            rows.push(cells);
+            lines.push(number);
+        }
+        if header.is_empty() {
+            let width = rows.first().map_or(0, Vec::len);
+            header = (0..width).map(|i| format!("x{i}")).collect();
+        }
+        Ok(Self {
+            header,
+            rows,
+            lines,
+        })
+    }
+
+    pub fn header(&self) -> &[String] {
+        &self.header
+    }
+
+    pub fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.rows.is_empty()
+    }
+
+    /// Finds a column by name, by 0-based index, or `None` for the last column.
+    pub fn column_index(&self, column: Option<&str>) -> Result<usize> {
+        let Some(column) = column else {
+            return self.header.len().checked_sub(1).ok_or(Error::EmptyDataset);
+        };
+        if let Some(i) = self.header.iter().position(|h| h == column) {
+            return Ok(i);
+        }
+        match column.parse::<usize>() {
+            Ok(i) if i < self.header.len() => Ok(i),
+            _ => Err(Error::parse(format!(
+                "no column `{column}` (columns: {})",
+                self.header.join(", ")
+            ))),
+        }
+    }
+
+    fn records(&self, skip: Option<usize>) -> Result<Matrix> {
+        let cols: Vec<usize> = (0..self.header.len())
+            .filter(|&c| Some(c) != skip)
+            .collect();
+        let mut data = Vec::with_capacity(self.rows.len() * cols.len());
+        for (row, line) in self.rows.iter().zip(&self.lines) {
+            for &c in &cols {
+                data.push(parse_number(&row[c], *line, &self.header[c])?);
+            }
+        }
+        Ok(Matrix::new(self.rows.len(), cols.len(), data))
+    }
+
+    fn feature_names(&self, skip: Option<usize>) -> Vec<String> {
+        self.header
+            .iter()
+            .enumerate()
+            .filter(|(c, _)| Some(*c) != skip)
+            .map(|(_, h)| h.clone())
+            .collect()
+    }
+
+    /// All columns as features, no targets.
+    pub fn unlabeled(&self) -> Result<Dataset<()>> {
+        Ok(Dataset::from(self.records(None)?).with_feature_names(self.feature_names(None)))
+    }
+
+    /// A regression dataset whose target is `target` (see [`Csv::column_index`]).
+    pub fn regression(&self, target: Option<&str>) -> Result<Dataset<f64>> {
+        let t = self.column_index(target)?;
+        let y = self
+            .rows
+            .iter()
+            .zip(&self.lines)
+            .map(|(row, line)| parse_number(&row[t], *line, &self.header[t]))
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Dataset::new(self.records(Some(t))?, y)
+            .with_feature_names(self.feature_names(Some(t)))
+            .with_target_names([self.header[t].clone()]))
+    }
+
+    /// A classification dataset whose target is `target`. Class labels can be any text;
+    /// they are numbered in sorted order and kept as the target names.
+    pub fn classification(&self, target: Option<&str>) -> Result<Dataset<usize>> {
+        let t = self.column_index(target)?;
+        let mut classes = BTreeMap::new();
+        for row in &self.rows {
+            classes.entry(row[t].clone()).or_insert(0usize);
+        }
+        // Numeric labels sort numerically ("2" before "10"), others alphabetically.
+        let mut names: Vec<String> = classes.into_keys().collect();
+        if names.iter().all(|n| n.parse::<f64>().is_ok()) {
+            names.sort_by(|a, b| {
+                a.parse::<f64>()
+                    .unwrap_or(0.0)
+                    .total_cmp(&b.parse::<f64>().unwrap_or(0.0))
+            });
+        }
+        let index: BTreeMap<&str, usize> = names
+            .iter()
+            .enumerate()
+            .map(|(i, n)| (n.as_str(), i))
+            .collect();
+        let y = self.rows.iter().map(|row| index[row[t].as_str()]).collect();
+        Ok(Dataset::new(self.records(Some(t))?, y)
+            .with_feature_names(self.feature_names(Some(t)))
+            .with_target_names(names))
+    }
+}
+
+fn parse_number(cell: &str, line: usize, column: &str) -> Result<f64> {
+    if cell.is_empty() {
+        return Err(Error::parse(format!(
+            "line {line}: missing value in column `{column}`"
+        )));
+    }
+    cell.parse::<f64>().map_err(|_| {
+        Error::parse(format!(
+            "line {line}: `{cell}` in column `{column}` is not a number"
+        ))
+    })
+}
+
+fn split_line(line: &str, delimiter: u8) -> Vec<String> {
+    let delimiter = delimiter as char;
+    let mut cells = Vec::new();
+    let mut cell = String::new();
+    let mut quoted = false;
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' if quoted && chars.peek() == Some(&'"') => {
+                cell.push('"');
+                chars.next();
+            }
+            '"' => quoted = !quoted,
+            c if c == delimiter && !quoted => cells.push(std::mem::take(&mut cell)),
+            c => cell.push(c),
+        }
+    }
+    cells.push(cell);
+    cells
+}
+
+/// Writes records (and optionally a target column) as CSV text.
+pub fn to_csv_string(records: &Matrix, header: &[String], targets: Option<&[String]>) -> String {
+    let mut out = header.join(",");
+    out.push('\n');
+    for (i, row) in records.iter_rows().enumerate() {
+        let mut cells: Vec<String> = row.iter().map(f64::to_string).collect();
+        if let Some(t) = targets {
+            cells.push(t[i].clone());
+        }
+        out += &cells.join(",");
+        out.push('\n');
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_quotes_headers_and_targets() {
+        let text = "a,b,\"label, quoted\"\n1,2,x\n3,4,\"y\"\n\n# comment\n5,6,x\n";
+        let csv = Csv::parse(text, b',', true).unwrap();
+        assert_eq!(csv.header()[2], "label, quoted");
+        let d = csv.classification(None).unwrap();
+        assert_eq!(d.targets(), &[0, 1, 0]);
+        assert_eq!(d.records().row(1), &[3.0, 4.0]);
+        let numeric = Csv::parse("a,b\n1,2\n3,4\n5,6\n", b',', true).unwrap();
+        let r = numeric.regression(Some("a")).unwrap();
+        assert_eq!(r.targets(), &[1.0, 3.0, 5.0]);
+        assert_eq!(r.feature_names(), vec!["b".to_string()]);
+        assert!(csv.regression(Some("nope")).is_err());
+    }
+
+    #[test]
+    fn numeric_labels_sort_numerically() {
+        let csv = Csv::parse("1,10\n2,2\n3,1\n", b',', false).unwrap();
+        let d = csv.classification(None).unwrap();
+        assert_eq!(d.target_names(), ["1", "2", "10"]);
+        assert_eq!(d.targets(), &[2, 1, 0]);
+    }
+
+    #[test]
+    fn reports_bad_cells_with_line_numbers() {
+        let csv = Csv::parse("a,b\n1,2\nfoo,3\n", b',', true).unwrap();
+        let err = csv.regression(None).unwrap_err().to_string();
+        assert!(err.contains("line 3"), "{err}");
+        assert!(Csv::parse("a,b\n1,2,3\n", b',', true).is_err());
+    }
+}
