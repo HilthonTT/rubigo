@@ -28,6 +28,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rubigo-neighbors"
+version = "0.3.0"
+dependencies = [
+ "rubigo-core",
+]
+
+[[package]]
 name = "rubigo-nn"
 version = "0.3.0"
 dependencies = [

@@ -1,0 +1,14 @@
+[package]
+name = "rubigo-neighbors"
+description = "Nearest-neighbour search (k-d tree) and k-nearest-neighbour models for Rubigo."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rubigo-core.workspace = true
+
+[lints]
+workspace = true

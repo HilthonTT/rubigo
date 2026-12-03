@@ -5,6 +5,7 @@ members = [
     "crates/linear",
     "crates/trees",
     "crates/bayes",
+    "crates/neighbors",
     "crates/nn",
     "crates/vision",
     "crates/cli",
@@ -22,6 +23,7 @@ rubigo-core = { path = "crates/core", version = "0.3.0" }
 rubigo-linear = { path = "crates/linear", version = "0.3.0" }
 rubigo-trees = { path = "crates/trees", version = "0.3.0" }
 rubigo-bayes = { path = "crates/bayes", version = "0.3.0" }
+rubigo-neighbors = { path = "crates/neighbors", version = "0.3.0" }
 rubigo-nn = { path = "crates/nn", version = "0.3.0" }
 rubigo-vision = { path = "crates/vision", version = "0.3.0" }
 
