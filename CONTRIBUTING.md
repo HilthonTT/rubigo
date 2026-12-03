@@ -16,14 +16,14 @@ Thanks for your interest! Bug reports, ideas and pull requests are all welcome.
 cargo test --workspace                                   # all tests, no dataset needed
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
-cargo run -p pawnet-nn --example xor                     # quick framework sanity check
+cargo run -p rubigo-nn --example xor                     # quick framework sanity check
 ```
 
 To try changes on real data, download the dataset (`scripts/download_data.sh`) and do a
 short run:
 
 ```bash
-cargo run --release -- train --limit 3000 --epochs 2 --model /tmp/test.bin
+cargo run --release -- vision train --limit 3000 --epochs 2 --model /tmp/test.bin
 ```
 
 ## Pull requests
@@ -36,5 +36,5 @@ cargo run --release -- train --limit 3000 --epochs 2 --model /tmp/test.bin
 ## Model files
 
 The models in `models/` are committed so the project works right after cloning. If you
-change the network or the model format, retrain them (see [docs/training.md](docs/training.md))
+change the network or the model format, retrain them (see [docs/vision-training.md](docs/vision-training.md))
 and keep reading old files working where possible.

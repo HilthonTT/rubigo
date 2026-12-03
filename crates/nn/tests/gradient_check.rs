@@ -1,4 +1,4 @@
-use pawnet_nn::{
+use rubigo_nn::{
     Activation, ActivationFn, AvgPool2d, BatchContext, BatchNorm, Conv2d, Dense, GlobalAvgPool,
     Init, Loss, MaxPool2d, Network, NoReduce, Reducer, Residual, Rng, SharedReduce, Target,
 };

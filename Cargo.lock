@@ -3,27 +3,27 @@
 version = 4
 
 [[package]]
-name = "pawnet"
-version = "0.2.0"
+name = "rubigo-cli"
+version = "0.3.0"
 dependencies = [
- "pawnet-nn",
- "rubigo-core",
-]
-
-[[package]]
-name = "pawnet-cli"
-version = "0.2.0"
-dependencies = [
- "pawnet",
-]
-
-[[package]]
-name = "pawnet-nn"
-version = "0.2.0"
-dependencies = [
- "rubigo-core",
+ "rubigo-vision",
 ]
 
 [[package]]
 name = "rubigo-core"
-version = "0.2.0"
+version = "0.3.0"
+
+[[package]]
+name = "rubigo-nn"
+version = "0.3.0"
+dependencies = [
+ "rubigo-core",
+]
+
+[[package]]
+name = "rubigo-vision"
+version = "0.3.0"
+dependencies = [
+ "rubigo-core",
+ "rubigo-nn",
+]

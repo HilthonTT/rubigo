@@ -1,4 +1,4 @@
-pub use pawnet_nn as nn;
+pub use rubigo_nn as nn;
 
 pub mod data;
 pub mod ensemble;

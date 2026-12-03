@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use pawnet::image::RgbImage;
+use rubigo_vision::image::RgbImage;
 
 const FIXTURES: [&str; 10] = [
     "jpeg-444",

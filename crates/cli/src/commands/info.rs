@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
-use pawnet::data::cifar;
-use pawnet::ensemble::model_files;
-use pawnet::model::{self, ModelOptions};
-use pawnet::nn::{Network, Rng};
+use rubigo_vision::data::cifar;
+use rubigo_vision::ensemble::model_files;
+use rubigo_vision::model::{self, ModelOptions};
+use rubigo_vision::nn::{Network, Rng};
 
 use super::{AppResult, DEFAULT_MODEL_PATH};
 use crate::args::Options;
@@ -18,7 +18,7 @@ pub fn run(opts: &Options) -> AppResult {
             .iter()
             .map(|s| s.to_string())
             .collect();
-        let net = model::pawnet_cnn(&labels, &ModelOptions::default(), &mut Rng::new(0))?;
+        let net = model::animal_cnn(&labels, &ModelOptions::default(), &mut Rng::new(0))?;
         print!("{}", net.summary());
         return Ok(());
     }

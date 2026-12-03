@@ -43,12 +43,12 @@ impl std::error::Error for Error {
     }
 }
 
-impl From<pawnet_nn::Error> for Error {
-    fn from(e: pawnet_nn::Error) -> Self {
+impl From<rubigo_nn::Error> for Error {
+    fn from(e: rubigo_nn::Error) -> Self {
         match e {
-            pawnet_nn::Error::Io(e) => Error::Io(e),
-            pawnet_nn::Error::InvalidParameter(message) => Error::InvalidParameter(message),
-            pawnet_nn::Error::Format(message) => Error::Format(message),
+            rubigo_nn::Error::Io(e) => Error::Io(e),
+            rubigo_nn::Error::InvalidParameter(message) => Error::InvalidParameter(message),
+            rubigo_nn::Error::Format(message) => Error::Format(message),
             other => Error::Format(other.to_string()),
         }
     }

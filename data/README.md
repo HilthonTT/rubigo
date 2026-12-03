@@ -46,7 +46,7 @@ data/
     └── test.bin
 ```
 
-`cargo run --release -- expand` writes a 4× larger training set to
+`cargo run --release -- vision expand` writes a 4× larger training set to
 `data/cifar-10-expanded/` (about 370 MB) in the same format. With `--dataset cifar100` it
 writes `data/cifar-100-expanded/` instead.
 
@@ -64,7 +64,7 @@ the standard library alone. Each `.bin` file holds 10 000 records of 3 073 bytes
 
 Each colour plane is stored row by row, top to bottom. CIFAR-100 records have two label
 bytes, the coarse (superclass) label and then the fine label, so they are 3 074 bytes long.
-Pawnet uses the fine labels; `expand` writes 0 as the coarse label.
+Rubigo uses the fine labels; `expand` writes 0 as the coarse label.
 
 ## Citation
 

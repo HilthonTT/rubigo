@@ -1,5 +1,5 @@
-use pawnet::image::{Preprocessor, RgbImage};
-use pawnet::nn::Network;
+use rubigo_vision::image::{Preprocessor, RgbImage};
+use rubigo_vision::nn::Network;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();

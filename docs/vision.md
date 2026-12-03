@@ -1,4 +1,4 @@
-# Usage
+# Vision: the animal classifier
 
 You need [Rust](https://rustup.rs) 1.85 or newer. Pre-trained models are committed in
 [`models/`](../models), so `predict`, `evaluate` and `info` work right after cloning.
@@ -6,7 +6,7 @@ You need [Rust](https://rustup.rs) 1.85 or newer. Pre-trained models are committ
 ## Classify an image
 
 ```bash
-cargo run --release -- predict dog.png --tta
+cargo run --release -- vision predict dog.png --tta
 ```
 
 ```
@@ -38,7 +38,7 @@ classes unless you pass `--top`.
 `--json` prints a JSON array with one object per image, each on its own line, for scripts:
 
 ```bash
-cargo run --release -- predict photos/*.jpg --top 3 --json
+cargo run --release -- vision predict photos/*.jpg --top 3 --json
 ```
 
 ```json
@@ -52,8 +52,8 @@ cargo run --release -- predict photos/*.jpg --top 3 --json
 ### See what the model looks at
 
 ```bash
-cargo run --release -- predict dog.png --explain dog-heatmap.png
-cargo run --release -- predict photos/*.png --explain heatmaps/    # one map per image
+cargo run --release -- vision predict dog.png --explain dog-heatmap.png
+cargo run --release -- vision predict photos/*.png --explain heatmaps/    # one map per image
 ```
 
 `--explain` writes a 256×256 heat map of the predicted class as a PNG (or a PPM if the file
@@ -96,22 +96,22 @@ dataset; `--format ppm` for PPM).
 
 ```bash
 ./scripts/download_data.sh                 # ~163 MB (Windows: .\scripts\download_data.ps1)
-cargo run --release -- train               # ~10 minutes on an 8-core CPU
-cargo run --release -- evaluate --tta      # accuracy, per-class precision/recall/F1, macro F1, MCC
+cargo run --release -- vision train               # ~10 minutes on an 8-core CPU
+cargo run --release -- vision evaluate --tta      # accuracy, per-class precision/recall/F1, macro F1, MCC
 ```
 
 To train on all ten CIFAR-10 classes or on CIFAR-100 instead of the six animals:
 
 ```bash
-cargo run --release -- train --dataset cifar10 --model models/cifar10.bin
+cargo run --release -- vision train --dataset cifar10 --model models/cifar10.bin
 ./scripts/download_data.sh cifar100
-cargo run --release -- train --dataset cifar100 --model models/cifar100.bin
-cargo run --release -- evaluate --model models/cifar100.bin   # finds the right dataset itself
+cargo run --release -- vision train --dataset cifar100 --model models/cifar100.bin
+cargo run --release -- vision evaluate --model models/cifar100.bin   # finds the right dataset itself
 ```
 
-Every training option, recipes and reference results are in the [training guide](training.md).
+Every training option, recipes and reference results are in the [training guide](vision-training.md).
 
-> For extra speed: `RUSTFLAGS="-C target-cpu=native" cargo run --release -- train`
+> For extra speed: `RUSTFLAGS="-C target-cpu=native" cargo run --release -- vision train`
 
 ## Commands
 
@@ -124,26 +124,26 @@ Every training option, recipes and reference results are in the [training guide]
 | `export-samples` | Write test-set images as `.png` files |
 | `info` | Print the network architecture |
 
-Run `cargo run --release -- --help` for every option. Once installed with
-`cargo install --path crates/cli`, the binary is called `pawnet`.
+Run `cargo run --release -- vision --help` for every option. Once installed with
+`cargo install --path crates/cli`, the binary is called `rubigo` (so `rubigo vision train`).
 
 ## As a library
 
-Classify an image from Rust with the `pawnet` crate:
+Classify an image from Rust with the `rubigo-vision` crate:
 
 ```rust
-use pawnet::image::{Preprocessor, RgbImage};
-use pawnet::nn::Network;
+use rubigo_vision::image::{Preprocessor, RgbImage};
+use rubigo_nn::Network;
 
-let net = Network::load("models/pawnet.bin")?;
+let net = Network::load("models/animals.bin")?;
 let image = RgbImage::load("dog.png")?;
 let probabilities = Preprocessor::default().predict(&net, &image);
 ```
 
-Or build a network of your own with just the `pawnet-nn` framework:
+Or build a network of your own with the `rubigo-nn` layers:
 
 ```rust
-use pawnet_nn::{Activation, ActivationFn, Dense, Dropout, Network, Rng};
+use rubigo_nn::{Activation, ActivationFn, Dense, Dropout, Network, Rng};
 
 let mut rng = Rng::new(42);
 let mut net = Network::new(vec!["no".into(), "yes".into()]);
@@ -156,8 +156,8 @@ net.push(Dense::new(2, 16, &mut rng))
 Complete, runnable examples:
 
 ```bash
-cargo run -p pawnet-nn --example xor
-cargo run --release -p pawnet --example classify -- models/pawnet.bin dog.png
+cargo run -p rubigo-nn --example xor
+cargo run --release -p rubigo-vision --example classify -- models/animals.bin dog.png
 ```
 
 API documentation: `cargo doc --workspace --no-deps --open`.

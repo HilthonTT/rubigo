@@ -3,11 +3,11 @@ use std::io::{BufWriter, Write};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
-use pawnet::data::AugmentOptions;
-use pawnet::data::cifar::{DatasetKind, Split};
-use pawnet::model::{self, ModelOptions};
-use pawnet::nn::{Adam, AdamW, Network, Optimizer, RmsProp, Rng, Sgd};
-use pawnet::train::{self, EpochStats, TrainConfig};
+use rubigo_vision::data::AugmentOptions;
+use rubigo_vision::data::cifar::{DatasetKind, Split};
+use rubigo_vision::model::{self, ModelOptions};
+use rubigo_vision::nn::{Adam, AdamW, Network, Optimizer, RmsProp, Rng, Sgd};
+use rubigo_vision::train::{self, EpochStats, TrainConfig};
 
 use super::{AppResult, DEFAULT_MODEL_PATH, dataset, time_seed};
 use crate::args::Options;
@@ -162,7 +162,7 @@ pub fn run(opts: &Options) -> AppResult {
         println!("Resuming from {}", model_path.display());
         Network::load(&model_path)?
     } else {
-        model::pawnet_cnn(&train_set.class_names, &model_options, &mut rng)?
+        model::animal_cnn(&train_set.class_names, &model_options, &mut rng)?
     };
     if net.labels() != train_set.class_names.as_slice() {
         return Err("the model was trained on different classes than this dataset".into());

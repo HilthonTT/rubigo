@@ -1,9 +1,8 @@
 [package]
-name = "pawnet"
-description = "Train and run a CNN that recognises animals (CIFAR-10 bird, cat, deer, dog, frog, horse)."
-keywords = ["neural-network", "image-classification", "cifar-10", "from-scratch"]
+name = "rubigo-vision"
+description = "Computer vision on Rubigo: JPEG/PNG/BMP/PPM decoding, CIFAR-10/100, and a CNN that recognises animals."
+keywords = ["image-classification", "cifar-10", "jpeg", "png", "from-scratch"]
 categories = ["science", "multimedia::images"]
-readme = "../../README.md"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,7 +11,7 @@ repository.workspace = true
 
 [dependencies]
 rubigo-core.workspace = true
-pawnet-nn.workspace = true
+rubigo-nn.workspace = true
 
 [lints]
 workspace = true

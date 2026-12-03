@@ -1,8 +1,8 @@
 use std::fs;
 
-use pawnet::data::cifar::{DatasetKind, Split};
-use pawnet::data::expand::{ExpandOptions, expand};
-use pawnet::nn::Rng;
+use rubigo_vision::data::cifar::{DatasetKind, Split};
+use rubigo_vision::data::expand::{ExpandOptions, expand};
+use rubigo_vision::nn::Rng;
 
 use super::{AppResult, dataset, time_seed};
 use crate::args::Options;
@@ -60,7 +60,7 @@ pub fn run(opts: &Options) -> AppResult {
         other => format!(" --dataset {other}"),
     };
     println!(
-        "Train on it with: pawnet train{dataset_flag} --data {}",
+        "Train on it with: rubigo vision train{dataset_flag} --data {}",
         out_dir.display()
     );
     Ok(())

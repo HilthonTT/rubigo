@@ -1,11 +1,11 @@
-use pawnet::model::{self, ModelOptions};
-use pawnet::nn::Rng;
+use rubigo_vision::model::{self, ModelOptions};
+use rubigo_vision::nn::Rng;
 use std::time::Instant;
 
 fn main() {
     let labels: Vec<String> = (0..6).map(|i| i.to_string()).collect();
     let mut rng = Rng::new(1);
-    let net = model::pawnet_cnn(&labels, &ModelOptions::default(), &mut rng)
+    let net = model::animal_cnn(&labels, &ModelOptions::default(), &mut rng)
         .expect("default options are valid");
     let reps = 50;
     let mut x: Vec<f32> = (0..3072).map(|_| rng.normal()).collect();

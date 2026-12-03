@@ -1,14 +1,14 @@
 use std::ops::ControlFlow;
 
-use pawnet::Ensemble;
-use pawnet::data::cifar::{self, Split};
-use pawnet::data::expand::{ExpandOptions, expand};
-use pawnet::data::{Dataset, IMAGE_LEN, IMAGE_SIZE};
-use pawnet::model::{self, ModelOptions, Pool};
-use pawnet::nn::{
+use rubigo_vision::Ensemble;
+use rubigo_vision::data::cifar::{self, Split};
+use rubigo_vision::data::expand::{ExpandOptions, expand};
+use rubigo_vision::data::{Dataset, IMAGE_LEN, IMAGE_SIZE};
+use rubigo_vision::model::{self, ModelOptions, Pool};
+use rubigo_vision::nn::{
     Activation, Adam, AdamW, Dense, Dropout, Loss, LrSchedule, Network, Optimizer, RmsProp, Rng,
 };
-use pawnet::train::{self, TrainConfig};
+use rubigo_vision::train::{self, TrainConfig};
 
 fn colour_dataset(n: usize, rng: &mut Rng) -> Dataset {
     let mut ds = Dataset::new(vec!["red".into(), "green".into(), "blue".into()]);
@@ -126,7 +126,7 @@ fn trains_a_residual_batch_norm_network() {
         ..ModelOptions::default()
     };
     let mut net =
-        model::pawnet_cnn(&colour_dataset(1, &mut rng).class_names, &options, &mut rng).unwrap();
+        model::animal_cnn(&colour_dataset(1, &mut rng).class_names, &options, &mut rng).unwrap();
     let before = net.buffers();
     let config = quiet().epochs(2).learning_rate(3e-3);
     let mut optimizer = RmsProp::new(config.learning_rate);
@@ -255,7 +255,7 @@ fn invalid_hyperparameters_are_rejected_before_training() {
             |_, _| panic!("no epoch should run with {config:?}"),
         );
         assert!(
-            matches!(result, Err(pawnet::Error::InvalidParameter(_))),
+            matches!(result, Err(rubigo_vision::Error::InvalidParameter(_))),
             "{config:?} gave {:?}",
             result.err()
         );
@@ -269,7 +269,7 @@ fn divergence_stops_training_before_a_broken_model_reaches_the_callback() {
     let data = colour_dataset(60, &mut rng);
     let mut net = small_net(data.class_names.clone(), 0.0, &mut rng);
     let config = quiet().epochs(5).learning_rate(1e30);
-    let mut optimizer = pawnet::nn::Sgd::new(config.learning_rate, 0.9);
+    let mut optimizer = rubigo_vision::nn::Sgd::new(config.learning_rate, 0.9);
     let result = train::train(
         &mut net,
         &data,
@@ -282,7 +282,7 @@ fn divergence_stops_training_before_a_broken_model_reaches_the_callback() {
         },
     );
     assert!(
-        matches!(result, Err(pawnet::Error::Diverged(_))),
+        matches!(result, Err(rubigo_vision::Error::Diverged(_))),
         "{:?}",
         result.err()
     );

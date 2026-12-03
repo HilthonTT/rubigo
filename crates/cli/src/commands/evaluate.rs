@@ -1,5 +1,5 @@
-use pawnet::data::cifar::{DatasetKind, Split};
-use pawnet::train;
+use rubigo_vision::data::cifar::{DatasetKind, Split};
+use rubigo_vision::train;
 
 use super::{AppResult, dataset, load_predictor};
 use crate::args::Options;

@@ -6,10 +6,21 @@ use std::process::ExitCode;
 use args::Options;
 
 const USAGE: &str = "\
-pawnet — a from-scratch CNN that recognises animals (pure Rust, no dependencies)
+rubigo — machine learning in pure Rust, with zero dependencies
 
 USAGE:
-    pawnet <COMMAND> [OPTIONS]
+    rubigo <COMMAND> [OPTIONS]
+
+COMMANDS:
+    vision <COMMAND>    Train and run the CNN that recognises animals in photos
+                        (`rubigo vision --help` for its commands)
+";
+
+const VISION_USAGE: &str = "\
+rubigo vision — a convolutional network that recognises animals in photos
+
+USAGE:
+    rubigo vision <COMMAND> [OPTIONS]
 
 COMMANDS:
     train             Train a new model on the CIFAR-10 animal images
@@ -26,7 +37,7 @@ SHARED OPTIONS:
                       or data/cifar-100-binary for cifar100] (all but predict, info)
     --model <PATHS>   Model file, folder of models, or comma-separated list. Several
                       models form an ensemble that averages their predictions.
-                      [default: models/pawnet.bin]  (train, evaluate, predict, info)
+                      [default: models/animals.bin]  (train, evaluate, predict, info)
     --threads <N>     Worker threads           [default: all cores] (train, evaluate)
 
 TRAIN OPTIONS:
@@ -98,9 +109,28 @@ fn main() -> ExitCode {
     }
 }
 
+fn is_help(arg: &str) -> bool {
+    matches!(arg, "help" | "-h" | "--help")
+}
+
 fn run(args: &[String]) -> commands::AppResult {
     let Some((command, rest)) = args.split_first() else {
         print!("{USAGE}");
+        return Ok(());
+    };
+    match command.as_str() {
+        "vision" => run_vision(rest),
+        c if is_help(c) => {
+            print!("{USAGE}");
+            Ok(())
+        }
+        other => Err(format!("unknown command `{other}` (run `rubigo help`)").into()),
+    }
+}
+
+fn run_vision(args: &[String]) -> commands::AppResult {
+    let Some((command, rest)) = args.split_first() else {
+        print!("{VISION_USAGE}");
         return Ok(());
     };
     const COMMANDS: &[&str] = &[
@@ -111,16 +141,19 @@ fn run(args: &[String]) -> commands::AppResult {
         "expand",
         "export-samples",
         "info",
-        "help",
-        "-h",
-        "--help",
     ];
+    if is_help(command) {
+        print!("{VISION_USAGE}");
+        return Ok(());
+    }
     if !COMMANDS.contains(&command.as_str()) {
-        return Err(format!("unknown command `{command}` (run without arguments for help)").into());
+        return Err(
+            format!("unknown vision command `{command}` (run `rubigo vision --help`)").into(),
+        );
     }
     let opts = Options::parse(rest)?;
     if opts.flag("help") {
-        print!("{USAGE}");
+        print!("{VISION_USAGE}");
         return Ok(());
     }
     match command.as_str() {
@@ -129,12 +162,7 @@ fn run(args: &[String]) -> commands::AppResult {
         "predict" => commands::predict::run(&opts),
         "expand" => commands::expand::run(&opts),
         "export-samples" => commands::export_samples::run(&opts),
-        "info" => commands::info::run(&opts),
-        "help" | "-h" | "--help" => {
-            print!("{USAGE}");
-            Ok(())
-        }
-        other => Err(format!("unknown command `{other}` (run without arguments for help)").into()),
+        _ => commands::info::run(&opts),
     }
 }
 
@@ -144,11 +172,11 @@ mod tests {
 
     #[test]
     fn unknown_command_is_reported_before_option_errors() {
-        let args: Vec<String> = ["trian", "--epochs"]
+        let args: Vec<String> = ["vision", "trian", "--epochs"]
             .iter()
             .map(|s| s.to_string())
             .collect();
         let err = run(&args).unwrap_err().to_string();
-        assert!(err.contains("unknown command `trian`"), "{err}");
+        assert!(err.contains("unknown vision command `trian`"), "{err}");
     }
 }

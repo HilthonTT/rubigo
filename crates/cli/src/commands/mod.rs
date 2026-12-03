@@ -9,15 +9,15 @@ use std::error::Error;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use pawnet::data::IMAGE_LEN;
-use pawnet::data::cifar::DatasetKind;
-use pawnet::{Ensemble, Predictor};
+use rubigo_vision::data::IMAGE_LEN;
+use rubigo_vision::data::cifar::DatasetKind;
+use rubigo_vision::{Ensemble, Predictor};
 
 use crate::args::Options;
 
 pub type AppResult = Result<(), Box<dyn Error>>;
 
-pub const DEFAULT_MODEL_PATH: &str = "models/pawnet.bin";
+pub const DEFAULT_MODEL_PATH: &str = "models/animals.bin";
 
 pub fn dataset(opts: &Options, default: DatasetKind) -> Result<(DatasetKind, PathBuf), String> {
     let kind = opts.get("dataset", default)?;
@@ -53,7 +53,7 @@ pub fn time_seed() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pawnet::nn::{Dense, Network, Rng};
+    use rubigo_vision::nn::{Dense, Network, Rng};
 
     #[test]
     fn rejects_models_with_the_wrong_input_size() {

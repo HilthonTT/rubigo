@@ -5,7 +5,7 @@ Everything here assumes the dataset has been downloaded with `scripts/download_d
 ## The defaults
 
 ```bash
-cargo run --release -- train
+cargo run --release -- vision train
 ```
 
 This trains for 20 epochs: Adam, learning rate 0.001 decaying by 10% per epoch, batch size 64,
@@ -13,7 +13,7 @@ cross-entropy loss, ReLU, He initialisation, 25% dropout, and random flips and s
 
 10% of the training images are held out as a **validation set**. After every epoch the model
 is evaluated on the validation set and on the 6 000 test images. The epoch with the best
-*validation* accuracy is saved to `models/pawnet.bin`, so the test accuracy stays an honest
+*validation* accuracy is saved to `models/animals.bin`, so the test accuracy stays an honest
 estimate. Saving writes a temporary file and renames it, so an interrupted run never leaves a
 corrupt model behind.
 
@@ -55,8 +55,8 @@ corrupt model behind.
 The same options are available from Rust through the builder:
 
 ```rust
-use pawnet::nn::{Loss, LrSchedule};
-use pawnet::train::TrainConfig;
+use rubigo_vision::nn::{Loss, LrSchedule};
+use rubigo_vision::train::TrainConfig;
 
 let config = TrainConfig::new()
     .epochs(30)
@@ -75,7 +75,7 @@ to stop early.
 Before the first epoch, `train::train` calls `TrainConfig::check`, so an out-of-range value
 (a negative or NaN learning rate, a batch size of 0, an invalid schedule, …) returns
 `Error::InvalidParameter` instead of training a broken model. `ModelOptions::check` does the
-same for the architecture, and `model::pawnet_cnn` returns a `Result`. If the loss or weights
+same for the architecture, and `model::animal_cnn` returns a `Result`. If the loss or weights
 stop being finite during training, `train::train` returns `Error::Diverged` before the network
 reaches your closure, so a diverged model is never saved.
 
@@ -98,8 +98,8 @@ and compare runs.
 ### More data: offline expansion
 
 ```bash
-cargo run --release -- expand                       # 30 000 → 120 000 images
-cargo run --release -- train --data data/cifar-10-expanded --epochs 15
+cargo run --release -- vision expand                       # 30 000 → 120 000 images
+cargo run --release -- vision train --data data/cifar-10-expanded --epochs 15
 ```
 
 `expand` adds a mirrored, a shifted (±2 px) and a rotated (±12°) copy of every image, writes
@@ -116,9 +116,9 @@ Train a few models with different seeds, then point `--model` at the folder:
 
 ```bash
 for seed in 1 2 3; do
-  cargo run --release -- train --seed $seed --model models/ensemble/pawnet-seed$seed.bin
+  cargo run --release -- vision train --seed $seed --model models/ensemble/animals-seed$seed.bin
 done
-cargo run --release -- evaluate --model models/ensemble --tta
+cargo run --release -- vision evaluate --model models/ensemble --tta
 ```
 
 To fit three runs on one machine at once, give each `--threads 2`.
@@ -126,7 +126,7 @@ To fit three runs on one machine at once, give each `--threads 2`.
 ### A bigger network
 
 ```bash
-cargo run --release -- train --width 32 --epochs 30 --l2 1e-4
+cargo run --release -- vision train --width 32 --epochs 30 --l2 1e-4
 ```
 
 Doubling `--width` makes each epoch roughly 3× slower, but usually gains a few points.
@@ -134,9 +134,9 @@ Doubling `--width` makes each epoch roughly 3× slower, but usually gains a few 
 ### Experiments
 
 ```bash
-cargo run --release -- train --activation tanh --init xavier --model /tmp/tanh.bin
-cargo run --release -- train --loss mse --model /tmp/mse.bin
-cargo run --release -- train --optimizer sgd --lr 0.01 --schedule step:0.5:5 --model /tmp/sgd.bin
+cargo run --release -- vision train --activation tanh --init xavier --model /tmp/tanh.bin
+cargo run --release -- vision train --loss mse --model /tmp/mse.bin
+cargo run --release -- vision train --optimizer sgd --lr 0.01 --schedule step:0.5:5 --model /tmp/sgd.bin
 ```
 
 Use `--limit 3000 --epochs 3` for a fast first look before committing to a full run.
@@ -147,11 +147,11 @@ All runs on an 8-thread CPU, 6 000-image test set. "TTA" means evaluated with `-
 
 | Model | Data | Epochs | Accuracy | With `--tta` |
 |-------|------|-------:|---------:|-------------:|
-| `models/pawnet.bin` (seed 4) | expanded ×4 | 15 | 78.4% | **81.0%** |
+| `models/animals.bin` (seed 4) | expanded ×4 | 15 | 78.4% | **81.0%** |
 | `models/ensemble` (3 models, seeds 1–3) | standard | 20 each | 76.2% | 77.1% |
-| `models/ensemble/pawnet-seed1.bin` | standard | 20 | 73.3% | |
-| `models/ensemble/pawnet-seed2.bin` | standard | 20 | 72.8% | |
-| `models/ensemble/pawnet-seed3.bin` | standard | 20 | 74.1% | |
+| `models/ensemble/animals-seed1.bin` | standard | 20 | 73.3% | |
+| `models/ensemble/animals-seed2.bin` | standard | 20 | 72.8% | |
+| `models/ensemble/animals-seed3.bin` | standard | 20 | 74.1% | |
 | All four models together | | | 79.0% | 79.4% |
 | v0.1 model (no dropout) | standard | 20 | 73.7% | 75.2% |
 

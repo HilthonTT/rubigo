@@ -1,6 +1,6 @@
 [package]
-name = "pawnet-cli"
-description = "Command-line interface for training and running Pawnet."
+name = "rubigo-cli"
+description = "The `rubigo` command: train and run the vision CNN."
 categories = ["command-line-utilities"]
 version.workspace = true
 edition.workspace = true
@@ -9,12 +9,12 @@ license.workspace = true
 repository.workspace = true
 
 [[bin]]
-name = "pawnet"
+name = "rubigo"
 path = "src/main.rs"
 doc = false
 
 [dependencies]
-pawnet.workspace = true
+rubigo-vision.workspace = true
 
 [lints]
 workspace = true

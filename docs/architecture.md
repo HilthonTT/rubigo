@@ -2,23 +2,24 @@
 
 ## Crates
 
-The repository is a Cargo workspace of three crates, each with one job:
+The vision side of the repository is three crates, each with one job, on top of
+`rubigo-core`:
 
 ```
                 ┌──────────────────────────┐
-                │        pawnet-cli        │  crates/cli: the `pawnet` binary
-                │  argument parsing,       │  (train, evaluate, predict, expand, …)
+                │        rubigo-cli        │  crates/cli: the `rubigo` binary
+                │  argument parsing,       │  (`rubigo vision train`, `predict`, …)
                 │  one module per command  │
                 └────────────┬─────────────┘
                              │ uses
                 ┌────────────▼─────────────┐
-                │          pawnet          │  crates/classifier: the domain library
+                │      rubigo-vision       │  crates/vision: the domain library
                 │  CIFAR-10 data, images,  │  (data, image, model, train, ensemble,
                 │  training, ensembles     │   metrics, predictor)
                 └────────────┬─────────────┘
-                             │ uses (re-exported as `pawnet::nn`)
+                             │ uses (re-exported as `rubigo_vision::nn`)
                 ┌────────────▼─────────────┐
-                │        pawnet-nn         │  crates/nn: a generic neural-network
+                │        rubigo-nn         │  crates/nn: a generic neural-network
                 │  layers, losses,         │  framework that knows nothing about
                 │  optimizers, save/load   │  animals or images
                 └──────────────────────────┘
@@ -39,12 +40,12 @@ and `DatasetExpansion` combined.
 | `crates/nn/src/init.rs` | He / Xavier / uniform / zero initialisation |
 | `crates/nn/src/network.rs` | the sequential `Network`, back-propagation, L2 regularisation |
 | `crates/nn/src/format.rs` | the [model file format](model-format.md) |
-| `crates/classifier/src/data/` | CIFAR-10 and CIFAR-100 readers/writers, normalisation, augmentation, dataset expansion |
-| `crates/classifier/src/image/` | JPEG, PNG (with DEFLATE), PPM and BMP decoders, PNG and PPM encoders, resize/crop/pad/flip/contrast, the photo `Preprocessor` |
-| `crates/classifier/src/model.rs` | the default CNN and its options |
-| `crates/classifier/src/train.rs` | `TrainConfig` builder, multi-threaded training and evaluation |
-| `crates/classifier/src/ensemble.rs` | averaging several models |
-| `crates/classifier/src/saliency.rs` | heat maps of the pixels behind a prediction (SmoothGrad) |
+| `crates/vision/src/data/` | CIFAR-10 and CIFAR-100 readers/writers, normalisation, augmentation, dataset expansion |
+| `crates/vision/src/image/` | JPEG, PNG (with DEFLATE), PPM and BMP decoders, PNG and PPM encoders, resize/crop/pad/flip/contrast, the photo `Preprocessor` |
+| `crates/vision/src/model.rs` | the default CNN and its options |
+| `crates/vision/src/train.rs` | `TrainConfig` builder, multi-threaded training and evaluation |
+| `crates/vision/src/ensemble.rs` | averaging several models |
+| `crates/vision/src/saliency.rs` | heat maps of the pixels behind a prediction (SmoothGrad) |
 | `crates/cli/src/commands/` | one file per sub-command |
 
 ## The network
@@ -65,7 +66,7 @@ and `DatasetExpansion` combined.
 ```
 
 The activation, initialisation, dropout rate and width are all configurable (see
-[training.md](training.md)). Options can also make it a more modern network:
+[training.md](vision-training.md)). Options can also make it a more modern network:
 
 ```
  32×32 RGB image

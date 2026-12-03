@@ -249,7 +249,7 @@ mod tests {
 
     #[test]
     fn saves_by_extension() {
-        let dir = std::env::temp_dir().join(format!("pawnet-save-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rubigo-save-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let img = sample();
         for name in ["a.png", "b.PNG", "c.ppm"] {

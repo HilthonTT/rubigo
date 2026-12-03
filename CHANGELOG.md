@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **Pawnet is now Rubigo.** The CNN that recognises animals lives in the `rubigo-vision` crate (formerly `pawnet`); the layer library
+  is `rubigo-nn` (formerly `pawnet-nn`). The binary is `rubigo`, and the vision commands moved
+  under `rubigo vision` (`rubigo vision train`, `rubigo vision predict`, …). `model::pawnet_cnn`
+  is now `model::animal_cnn`.
+- The models are `models/animals.bin` and `models/ensemble/animals-seed*.bin`. New model
+  files start with a `RUBIGO` header; files written by Pawnet still load.
+- `ConfusionMatrix` moved to `rubigo-core` and returns `f64`; the random-number generator is
+  shared through `rubigo-core` too.
+
 ### Added
 - **Hyperparameter checks:** `TrainConfig::check`, `ModelOptions::check`, `AugmentOptions::check`
   and `LrSchedule::check` validate every setting up front, and the new

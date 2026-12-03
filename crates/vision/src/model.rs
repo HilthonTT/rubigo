@@ -69,7 +69,7 @@ impl Default for ModelOptions {
 }
 
 impl ModelOptions {
-    /// Checks that every option is in range, so that [`pawnet_cnn`] can build the network.
+    /// Checks that every option is in range, so that [`animal_cnn`] can build the network.
     pub fn check(&self) -> Result<()> {
         if !(0.0..1.0).contains(&self.dropout) {
             return Err(Error::invalid_parameter(format!(
@@ -88,8 +88,8 @@ impl ModelOptions {
     }
 }
 
-/// Builds the pawnet CNN for `labels.len()` classes, after checking `options`.
-pub fn pawnet_cnn(labels: &[String], options: &ModelOptions, rng: &mut Rng) -> Result<Network> {
+/// Builds the animal CNN for `labels.len()` classes, after checking `options`.
+pub fn animal_cnn(labels: &[String], options: &ModelOptions, rng: &mut Rng) -> Result<Network> {
     options.check()?;
     if labels.is_empty() {
         return Err(Error::invalid_parameter("a model needs at least one class"));
@@ -183,7 +183,7 @@ mod tests {
     #[test]
     fn builds_with_every_option() {
         let labels = labels();
-        let default = pawnet_cnn(&labels, &ModelOptions::default(), &mut Rng::new(1)).unwrap();
+        let default = animal_cnn(&labels, &ModelOptions::default(), &mut Rng::new(1)).unwrap();
         assert_eq!(default.output_len(), 3);
         assert_eq!(default.param_count(), 155_171);
 
@@ -194,7 +194,7 @@ mod tests {
             width: 8,
             ..ModelOptions::default()
         };
-        let small = pawnet_cnn(&labels, &options, &mut Rng::new(1)).unwrap();
+        let small = animal_cnn(&labels, &options, &mut Rng::new(1)).unwrap();
         assert_eq!(small.layers().len(), default.layers().len() - 1);
         assert!(small.param_count() < default.param_count());
     }
@@ -208,7 +208,7 @@ mod tests {
             global_pool: true,
             ..ModelOptions::default()
         };
-        let net = pawnet_cnn(&labels(), &options, &mut Rng::new(1)).unwrap();
+        let net = animal_cnn(&labels(), &options, &mut Rng::new(1)).unwrap();
         let count = |kind| net.layers().iter().filter(|l| l.kind() == kind).count();
         assert_eq!(count(LayerKind::Conv2d), 9);
         assert_eq!(count(LayerKind::BatchNorm), 9);
@@ -228,7 +228,7 @@ mod tests {
             batch_norm: true,
             ..ModelOptions::default()
         };
-        let net = pawnet_cnn(&labels(), &options, &mut Rng::new(1)).unwrap();
+        let net = animal_cnn(&labels(), &options, &mut Rng::new(1)).unwrap();
         let count = |kind| net.layers().iter().filter(|l| l.kind() == kind).count();
         assert_eq!(count(LayerKind::Conv2d), 6);
         assert_eq!(count(LayerKind::MaxPool2d), 0);
@@ -257,11 +257,11 @@ mod tests {
             },
         ] {
             assert!(
-                pawnet_cnn(&labels(), &options, &mut rng).is_err(),
+                animal_cnn(&labels(), &options, &mut rng).is_err(),
                 "{options:?}"
             );
         }
-        assert!(pawnet_cnn(&[], &ModelOptions::default(), &mut rng).is_err());
+        assert!(animal_cnn(&[], &ModelOptions::default(), &mut rng).is_err());
     }
 
     #[test]

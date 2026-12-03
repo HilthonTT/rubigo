@@ -1,4 +1,4 @@
-use pawnet_nn::{Activation, ActivationFn, Adam, Dense, Loss, Network, Rng};
+use rubigo_nn::{Activation, ActivationFn, Adam, Dense, Loss, Network, Rng};
 
 fn main() {
     let samples = [

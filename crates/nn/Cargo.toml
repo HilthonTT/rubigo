@@ -1,7 +1,7 @@
 [package]
-name = "pawnet-nn"
-description = "A small neural-network framework (Conv2d, BatchNorm, residual blocks, pooling, Dense, Adam, AdamW, SGD) in pure Rust with zero dependencies."
-keywords = ["neural-network", "machine-learning", "cnn", "from-scratch"]
+name = "rubigo-nn"
+description = "Deep learning for Rubigo: Conv2d, BatchNorm, residual blocks, pooling, Dense, Adam, AdamW, SGD, multi-threaded training, in pure Rust."
+keywords = ["neural-network", "deep-learning", "cnn", "from-scratch"]
 categories = ["science"]
 version.workspace = true
 edition.workspace = true

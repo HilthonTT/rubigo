@@ -25,4 +25,4 @@ jobs:
       - run: cargo test --workspace
       - run: cargo build --workspace --release
       # The committed models must still load with the current code.
-      - run: cargo run --release -- info --model models/pawnet.bin,models/ensemble
+      - run: cargo run --release -- vision info --model models/animals.bin,models/ensemble

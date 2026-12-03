@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use pawnet::Saliency;
-use pawnet::image::{Fit, Preprocessor, RgbImage};
+use rubigo_vision::Saliency;
+use rubigo_vision::image::{Fit, Preprocessor, RgbImage};
 
 use super::{AppResult, load_predictor};
 use crate::args::Options;
@@ -21,7 +21,9 @@ pub fn run(opts: &Options) -> AppResult {
         "json",
     ])?;
     if opts.positional.is_empty() {
-        return Err("usage: pawnet predict <image.jpg|image.png|image.ppm|image.bmp>…".into());
+        return Err(
+            "usage: rubigo vision predict <image.jpg|image.png|image.ppm|image.bmp>…".into(),
+        );
     }
     let top = opts.get("top", DEFAULT_TOP)?;
     if top == 0 {

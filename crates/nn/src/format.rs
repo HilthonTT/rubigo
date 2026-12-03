@@ -6,7 +6,9 @@ use crate::layers::{self, LayerKind};
 use crate::network::Network;
 
 /// Magic bytes at the start of every model file.
-const MAGIC: &[u8; 8] = b"PAWNET\0\0";
+const MAGIC: &[u8; 8] = b"RUBIGO\0\0";
+/// Written by versions 0.2 and earlier, when the project was called Pawnet.
+const PAWNET_MAGIC: &[u8; 8] = b"PAWNET\0\0";
 const LEGACY_MAGIC: &[u8; 8] = b"ANIMLNN\0";
 /// Model file format version written by this crate.
 const VERSION: u32 = 3;
@@ -46,8 +48,8 @@ impl Network {
     pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
         let mut r = Reader { bytes, pos: 0 };
         let magic = r.take(MAGIC.len())?;
-        if magic != MAGIC && magic != LEGACY_MAGIC {
-            return Err(Error::format("not a pawnet model file"));
+        if magic != MAGIC && magic != PAWNET_MAGIC && magic != LEGACY_MAGIC {
+            return Err(Error::format("not a rubigo model file"));
         }
         let version = r.u32()?;
         if !(MIN_VERSION..=VERSION).contains(&version) {
@@ -127,7 +129,7 @@ impl Network {
         let path = path.as_ref();
         let bytes = fs::read(path).map_err(|e| {
             Error::format(format!(
-                "cannot read model {}: {e} (train one first with `pawnet train`)",
+                "cannot read model {}: {e} (train one first with `rubigo vision train`)",
                 path.display()
             ))
         })?;

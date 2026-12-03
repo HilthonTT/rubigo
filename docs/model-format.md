@@ -8,7 +8,7 @@ All integers are **little-endian**. Floats are IEEE-754 `f32`.
 
 | Field | Type | Notes |
 |-------|------|-------|
-| magic | 8 bytes | `PAWNET\0\0` (files written before the rename start with `ANIMLNN\0`; both are accepted) |
+| magic | 8 bytes | `RUBIGO\0\0`. Files written while the project was called Pawnet start with `PAWNET\0\0`, and older ones with `ANIMLNN\0`; all three are accepted |
 | version | u32 | currently `3`; versions `1` and `2` are still readable |
 | label count | u32 | |
 | *each label* | u32 length + UTF-8 bytes | class names, in class-id order |
