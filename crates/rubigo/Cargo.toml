@@ -1,0 +1,42 @@
+[package]
+name = "rubigo"
+description = "A machine-learning framework in pure Rust with zero dependencies: linear models, trees, forests, boosting, naive Bayes, k-NN, SVMs, clustering, PCA, preprocessing, autograd and CNNs."
+keywords = ["machine-learning", "neural-network", "classification", "clustering", "from-scratch"]
+categories = ["science", "algorithms"]
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = ["linear", "trees", "bayes", "neighbors", "clustering", "reduction", "preprocessing", "svm", "autograd", "nn", "vision"]
+linear = ["dep:rubigo-linear"]
+trees = ["dep:rubigo-trees"]
+bayes = ["dep:rubigo-bayes"]
+neighbors = ["dep:rubigo-neighbors"]
+clustering = ["dep:rubigo-clustering"]
+reduction = ["dep:rubigo-reduction"]
+preprocessing = ["dep:rubigo-preprocessing"]
+svm = ["dep:rubigo-svm"]
+autograd = ["dep:rubigo-autograd"]
+nn = ["dep:rubigo-nn"]
+vision = ["nn", "dep:rubigo-vision"]
+
+[dependencies]
+rubigo-core.workspace = true
+rubigo-linear = { workspace = true, optional = true }
+rubigo-trees = { workspace = true, optional = true }
+rubigo-bayes = { workspace = true, optional = true }
+rubigo-neighbors = { workspace = true, optional = true }
+rubigo-clustering = { workspace = true, optional = true }
+rubigo-reduction = { workspace = true, optional = true }
+rubigo-preprocessing = { workspace = true, optional = true }
+rubigo-svm = { workspace = true, optional = true }
+rubigo-autograd = { workspace = true, optional = true }
+rubigo-nn = { workspace = true, optional = true }
+rubigo-vision = { workspace = true, optional = true }
+
+[lints]
+workspace = true

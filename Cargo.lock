@@ -3,6 +3,24 @@
 version = 4
 
 [[package]]
+name = "rubigo"
+version = "0.3.0"
+dependencies = [
+ "rubigo-autograd",
+ "rubigo-bayes",
+ "rubigo-clustering",
+ "rubigo-core",
+ "rubigo-linear",
+ "rubigo-neighbors",
+ "rubigo-nn",
+ "rubigo-preprocessing",
+ "rubigo-reduction",
+ "rubigo-svm",
+ "rubigo-trees",
+ "rubigo-vision",
+]
+
+[[package]]
 name = "rubigo-autograd"
 version = "0.3.0"
 dependencies = [

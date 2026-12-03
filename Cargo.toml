@@ -13,6 +13,7 @@ members = [
     "crates/autograd",
     "crates/nn",
     "crates/vision",
+    "crates/rubigo",
     "crates/cli",
 ]
 
@@ -36,6 +37,7 @@ rubigo-svm = { path = "crates/svm", version = "0.3.0" }
 rubigo-autograd = { path = "crates/autograd", version = "0.3.0" }
 rubigo-nn = { path = "crates/nn", version = "0.3.0" }
 rubigo-vision = { path = "crates/vision", version = "0.3.0" }
+rubigo = { path = "crates/rubigo", version = "0.3.0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
