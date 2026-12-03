@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
-use rubigo_vision::data::cifar;
-use rubigo_vision::ensemble::model_files;
-use rubigo_vision::model::{self, ModelOptions};
-use rubigo_vision::nn::{Network, Rng};
+use rubigo::vision::data::cifar;
+use rubigo::vision::ensemble::model_files;
+use rubigo::vision::model::{self, ModelOptions};
+use rubigo::vision::nn::{Network, Rng};
 
 use super::{AppResult, DEFAULT_MODEL_PATH};
 use crate::args::Options;

@@ -1,8 +1,8 @@
 use std::fs;
 
-use rubigo_vision::data::IMAGE_SIZE;
-use rubigo_vision::data::cifar::{DatasetKind, Split};
-use rubigo_vision::image::RgbImage;
+use rubigo::vision::data::IMAGE_SIZE;
+use rubigo::vision::data::cifar::{DatasetKind, Split};
+use rubigo::vision::image::RgbImage;
 
 use super::{AppResult, dataset};
 use crate::args::Options;

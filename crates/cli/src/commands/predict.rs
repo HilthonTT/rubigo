@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rubigo_vision::Saliency;
-use rubigo_vision::image::{Fit, Preprocessor, RgbImage};
+use rubigo::vision::Saliency;
+use rubigo::vision::image::{Fit, Preprocessor, RgbImage};
 
 use super::{AppResult, load_predictor};
 use crate::args::Options;

@@ -1,7 +1,11 @@
+pub mod cluster;
+pub mod demo;
 pub mod evaluate;
 pub mod expand;
 pub mod export_samples;
+pub mod fit;
 pub mod info;
+pub mod models;
 pub mod predict;
 pub mod train;
 
@@ -9,9 +13,9 @@ use std::error::Error;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rubigo_vision::data::IMAGE_LEN;
-use rubigo_vision::data::cifar::DatasetKind;
-use rubigo_vision::{Ensemble, Predictor};
+use rubigo::vision::data::IMAGE_LEN;
+use rubigo::vision::data::cifar::DatasetKind;
+use rubigo::vision::{Ensemble, Predictor};
 
 use crate::args::Options;
 
@@ -53,7 +57,7 @@ pub fn time_seed() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rubigo_vision::nn::{Dense, Network, Rng};
+    use rubigo::vision::nn::{Dense, Network, Rng};
 
     #[test]
     fn rejects_models_with_the_wrong_input_size() {

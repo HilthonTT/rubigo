@@ -1,6 +1,6 @@
 [package]
 name = "rubigo-cli"
-description = "The `rubigo` command: train and run the vision CNN."
+description = "The `rubigo` command: fit and compare classic models on CSV files, and train and run the vision CNN."
 categories = ["command-line-utilities"]
 version.workspace = true
 edition.workspace = true
@@ -14,7 +14,7 @@ path = "src/main.rs"
 doc = false
 
 [dependencies]
-rubigo-vision.workspace = true
+rubigo.workspace = true
 
 [lints]
 workspace = true

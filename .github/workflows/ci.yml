@@ -24,5 +24,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: cargo build --workspace --release
+      # Every model must still fit and score on the synthetic datasets.
+      - run: cargo run --release -- demo --samples 200
       # The committed models must still load with the current code.
       - run: cargo run --release -- vision info --model models/animals.bin,models/ensemble

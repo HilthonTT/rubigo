@@ -3,11 +3,11 @@ use std::io::{BufWriter, Write};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
-use rubigo_vision::data::AugmentOptions;
-use rubigo_vision::data::cifar::{DatasetKind, Split};
-use rubigo_vision::model::{self, ModelOptions};
-use rubigo_vision::nn::{Adam, AdamW, Network, Optimizer, RmsProp, Rng, Sgd};
-use rubigo_vision::train::{self, EpochStats, TrainConfig};
+use rubigo::vision::data::AugmentOptions;
+use rubigo::vision::data::cifar::{DatasetKind, Split};
+use rubigo::vision::model::{self, ModelOptions};
+use rubigo::vision::nn::{Adam, AdamW, Network, Optimizer, RmsProp, Rng, Sgd};
+use rubigo::vision::train::{self, EpochStats, TrainConfig};
 
 use super::{AppResult, DEFAULT_MODEL_PATH, dataset, time_seed};
 use crate::args::Options;

@@ -12,8 +12,39 @@ USAGE:
     rubigo <COMMAND> [OPTIONS]
 
 COMMANDS:
+    fit <DATA.csv>      Cross-validate models on a CSV file and rank them
+    cluster <DATA.csv>  Cluster the rows of a CSV file
+    demo                Run every model on built-in synthetic datasets
+    models              List the models `fit` and `demo` can use
     vision <COMMAND>    Train and run the CNN that recognises animals in photos
                         (`rubigo vision --help` for its commands)
+
+FIT OPTIONS:
+    --target <COLUMN>   Column to predict: name or 0-based index [default: last]
+    --task <TASK>       auto | classification | regression     [default: auto: text or
+                        at most 20 distinct whole numbers means classification]
+    --model <NAMES>     Comma-separated model names, or all    [default: all]
+    --folds <K>         Cross-validation folds                 [default: 5]
+    --seed <N>          Seed for shuffling and the models      [default: 42]
+
+CLUSTER OPTIONS:
+    --algorithm <NAME>  kmeans | dbscan | gmm | agglomerative  [default: kmeans]
+    --k <N>             Clusters (kmeans, gmm, agglomerative)  [default: 3]
+    --eps <R>           DBSCAN neighbourhood radius            [default: 0.5]
+    --min-points <N>    DBSCAN points for a dense region       [default: 5]
+    --linkage <NAME>    ward | single | complete | average     [default: ward]
+    --target <COLUMN>   Leave this column out and compare the clusters with it
+    --no-scale          Do not standardise the features first
+    --out <FILE>        Write the rows with a `cluster` column as CSV
+    --seed <N>                                                 [default: 42]
+
+DEMO OPTIONS:
+    --model <NAMES>     Only these models                      [default: all]
+    --samples <N>       Rows per synthetic dataset             [default: 400]
+    --folds <K>, --seed <N>
+
+The CSV reader detects the delimiter (, ; or tab) and a header row. Every model runs
+behind a standard scaler fitted on the training folds.
 ";
 
 const VISION_USAGE: &str = "\
@@ -120,6 +151,19 @@ fn run(args: &[String]) -> commands::AppResult {
     };
     match command.as_str() {
         "vision" => run_vision(rest),
+        "fit" | "cluster" | "demo" | "models" => {
+            let opts = Options::parse(rest)?;
+            if opts.flag("help") {
+                print!("{USAGE}");
+                return Ok(());
+            }
+            match command.as_str() {
+                "fit" => commands::fit::run(&opts),
+                "cluster" => commands::cluster::run(&opts),
+                "demo" => commands::demo::run(&opts),
+                _ => commands::fit::list_models(),
+            }
+        }
         c if is_help(c) => {
             print!("{USAGE}");
             Ok(())

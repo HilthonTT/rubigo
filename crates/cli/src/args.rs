@@ -18,6 +18,7 @@ impl Options {
         "residual",
         "global-pool",
         "json",
+        "no-scale",
         "help",
     ];
 

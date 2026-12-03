@@ -1,8 +1,8 @@
 use std::fs;
 
-use rubigo_vision::data::cifar::{DatasetKind, Split};
-use rubigo_vision::data::expand::{ExpandOptions, expand};
-use rubigo_vision::nn::Rng;
+use rubigo::vision::data::cifar::{DatasetKind, Split};
+use rubigo::vision::data::expand::{ExpandOptions, expand};
+use rubigo::vision::nn::Rng;
 
 use super::{AppResult, dataset, time_seed};
 use crate::args::Options;
