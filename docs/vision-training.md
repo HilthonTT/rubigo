@@ -55,8 +55,8 @@ corrupt model behind.
 The same options are available from Rust through the builder:
 
 ```rust
-use rubigo_vision::nn::{Loss, LrSchedule};
-use rubigo_vision::train::TrainConfig;
+use rubigo::vision::nn::{Loss, LrSchedule};
+use rubigo::vision::train::TrainConfig;
 
 let config = TrainConfig::new()
     .epochs(30)

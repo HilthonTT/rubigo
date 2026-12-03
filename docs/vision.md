@@ -129,11 +129,11 @@ Run `cargo run --release -- vision --help` for every option. Once installed with
 
 ## As a library
 
-Classify an image from Rust with the `rubigo-vision` crate:
+Classify an image from Rust with the `rubigo` crate (or `rubigo-vision` on its own):
 
 ```rust
-use rubigo_vision::image::{Preprocessor, RgbImage};
-use rubigo_nn::Network;
+use rubigo::vision::image::{Preprocessor, RgbImage};
+use rubigo::nn::Network;
 
 let net = Network::load("models/animals.bin")?;
 let image = RgbImage::load("dog.png")?;
@@ -143,7 +143,7 @@ let probabilities = Preprocessor::default().predict(&net, &image);
 Or build a network of your own with the `rubigo-nn` layers:
 
 ```rust
-use rubigo_nn::{Activation, ActivationFn, Dense, Dropout, Network, Rng};
+use rubigo::nn::{Activation, ActivationFn, Dense, Dropout, Network, Rng};
 
 let mut rng = Rng::new(42);
 let mut net = Network::new(vec!["no".into(), "yes".into()]);

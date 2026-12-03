@@ -7,7 +7,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
-- **Pawnet is now Rubigo.** The CNN that recognises animals lives in the `rubigo-vision` crate (formerly `pawnet`); the layer library
+- **Pawnet is now Rubigo, a machine-learning framework.** The CNN that recognises animals is
+  one application of it, in the `rubigo-vision` crate (formerly `pawnet`); the layer library
   is `rubigo-nn` (formerly `pawnet-nn`). The binary is `rubigo`, and the vision commands moved
   under `rubigo vision` (`rubigo vision train`, `rubigo vision predict`, …). `model::pawnet_cnn`
   is now `model::animal_cnn`.
@@ -15,8 +16,30 @@ All notable changes to this project are documented here. The format follows
   files start with a `RUBIGO` header; files written by Pawnet still load.
 - `ConfusionMatrix` moved to `rubigo-core` and returns `f64`; the random-number generator is
   shared through `rubigo-core` too.
+- New logo and banner (`scripts/make_logo.py`).
 
 ### Added
+- **`rubigo-core`:** `Matrix` and linear algebra (Cholesky, LU, QR least squares, Jacobi
+  eigendecomposition); `Dataset` with splits, folds, stratification and bootstrapping; the
+  `Fit`, `Predict`, `PredictProba`, `Transformer`, `InverseTransformer` and `ParamGuard`
+  traits; `Pipeline`; `cross_validate` and `grid_search`; classification, regression and
+  clustering metrics; distances; a CSV reader; synthetic datasets.
+- **`rubigo-linear`:** least squares, ridge, lasso, elastic net, multinomial logistic
+  regression (L-BFGS).
+- **`rubigo-trees`:** decision trees, random forests and gradient boosting, for
+  classification and regression.
+- **`rubigo-bayes`:** Gaussian (with incremental updates), multinomial and Bernoulli naive Bayes.
+- **`rubigo-neighbors`:** k-d tree, k-nearest-neighbour classifier and regressor, nearest centroid.
+- **`rubigo-svm`:** kernel SVM classifier and ε-SVR (SMO), linear SVM (dual coordinate descent).
+- **`rubigo-clustering`:** k-means, DBSCAN, Gaussian mixtures, agglomerative clustering.
+- **`rubigo-reduction`:** PCA and random projections.
+- **`rubigo-preprocessing`:** scalers, normaliser, one-hot encoder, polynomial features,
+  imputer, label encoder.
+- **`rubigo-autograd`:** tensors with reverse-mode automatic differentiation, modules,
+  optimizers, and MLP classifier and regressor estimators.
+- **`rubigo`:** one crate that re-exports everything, with a Cargo feature per family.
+- **CLI:** `rubigo fit` ranks models on a CSV file by cross-validation, `rubigo cluster`
+  clusters one, `rubigo demo` runs every model on synthetic datasets, `rubigo models` lists them.
 - **Hyperparameter checks:** `TrainConfig::check`, `ModelOptions::check`, `AugmentOptions::check`
   and `LrSchedule::check` validate every setting up front, and the new
   `Error::InvalidParameter` variant reports which one is out of range. `train::train` runs the

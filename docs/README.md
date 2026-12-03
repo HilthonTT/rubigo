@@ -2,47 +2,36 @@
 
 | Guide | Read it to… |
 |-------|-------------|
-| [Vision](vision.md) | classify images, learn the commands, use the crates from Rust |
-| [Vision training](vision-training.md) | train, tune and reproduce models |
-| [Architecture](architecture.md) | understand the crates, the network and back-propagation |
-| [Model format](model-format.md) | read or write `.bin` model files |
+| [Guide](guide.md) | use the framework: data, the params → fit → model pattern, pipelines, cross-validation, every algorithm crate |
+| [CLI](cli.md) | rank models on a CSV file, cluster data, run the demo |
+| [Architecture](architecture.md) | understand the crates and how the algorithms work |
+| [Vision](vision.md) | classify photos with the pre-trained CNN, and use `rubigo-vision` and `rubigo-nn` from Rust |
+| [Vision training](vision-training.md) | train, tune and reproduce the CNN |
+| [Model format](model-format.md) | read or write the CNN's `.bin` model files |
 
 Also see [the dataset](../data/README.md), [the pre-trained models](../models/README.md)
 and [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-## Features at a glance
-
-**The framework** ([`crates/nn`](../crates/nn), crate `rubigo-nn`)
-- Layers: `Conv2d`, `MaxPool2d`, `AvgPool2d`, `GlobalAvgPool`, `Dense`, `BatchNorm`, `Residual` (skip connections), `Dropout`, and 6 activations (ReLU, LeakyReLU, ELU, Sigmoid, Tanh, Softplus)
-- Softmax cross-entropy and mean-squared-error losses, with mixed targets for mixup; Adam, AdamW, SGD with momentum and RMSprop
-- Dropout, L2 weight decay, decoupled weight decay and gradient clipping
-- He, Xavier, uniform and zero initialisation; constant, exponential, step, time-based and cosine learning-rate schedules
-- Convolutions as im2col + blocked matrix multiplication
-- A versioned binary model format
-- Back-propagation checked against numerical gradients for every layer, activation and loss
-
-**The classifier** ([`crates/vision`](../crates/vision), crate `rubigo-vision`)
-- Multi-threaded, reproducible training with `std::thread::scope`
-- The 6 CIFAR-10 animal classes, all of CIFAR-10, or CIFAR-100
-- On-the-fly augmentation (flips, shifts, colour jitter, cutout, mixup), and offline dataset expansion (4× the images, including rotations)
-- Ensembles and test-time augmentation
-- Heat maps of the pixels behind each prediction
-- Best-epoch selection on a validation split, early stopping, learning-rate warm-up, and CSV training logs
-- JPEG (baseline and progressive), PNG (with its own DEFLATE decompressor), PPM and BMP decoders with crop/pad/stretch fitting and auto-contrast
-- A builder API: `TrainConfig::new().epochs(30).l2(1e-4).gradient_clipping(5.0)`
-
-**The CLI** ([`crates/cli`](../crates/cli), binary `rubigo`): `vision train`, `vision evaluate`,
-`vision predict`, `vision expand`, `vision export-samples` and `vision info`.
-
 ## Repository layout
 
 ```
-crates/nn/            the neural-network framework (layers, losses, optimizers, model format)
-crates/vision/    CIFAR-10/100 data, images, training, ensembles, metrics
-crates/cli/           the command-line tool, one file per command
-docs/                 these guides
-models/               pre-trained models (committed)
-data/                 the dataset, once downloaded (git-ignored)
-scripts/              dataset download for Linux/macOS and Windows
-assets/               the logo
+crates/core/           rubigo-core: Matrix, linear algebra, Dataset, traits, metrics, CSV
+crates/linear/         rubigo-linear: least squares, ridge, lasso, elastic net, logistic
+crates/trees/          rubigo-trees: decision trees, random forests, gradient boosting
+crates/bayes/          rubigo-bayes: naive Bayes
+crates/neighbors/      rubigo-neighbors: k-d tree, k-NN, nearest centroid
+crates/svm/            rubigo-svm: kernel SVM, SVR, linear SVM
+crates/clustering/     rubigo-clustering: k-means, DBSCAN, Gaussian mixtures, agglomerative
+crates/reduction/      rubigo-reduction: PCA, random projection
+crates/preprocessing/  rubigo-preprocessing: scalers, encoders, polynomial features, imputer
+crates/autograd/       rubigo-autograd: tensors with autodiff, modules, optimizers, MLPs
+crates/nn/             rubigo-nn: CNN layers, losses, optimizers, schedules, model format
+crates/vision/         rubigo-vision: image codecs, CIFAR, the animal classifier
+crates/rubigo/         rubigo: re-exports everything, one Cargo feature per family
+crates/cli/            the `rubigo` command, one file per sub-command
+docs/                  these guides
+models/                pre-trained CNN models (committed)
+data/                  the CIFAR dataset, once downloaded (git-ignored)
+scripts/               dataset download; logo generator
+assets/                logo and banner
 ```

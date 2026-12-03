@@ -2,32 +2,95 @@
 
 ## Crates
 
-The vision side of the repository is three crates, each with one job, on top of
-`rubigo-core`:
+The repository is a Cargo workspace. Every crate depends only on the standard library and on
+crates further down this picture:
 
 ```
-                ┌──────────────────────────┐
-                │        rubigo-cli        │  crates/cli: the `rubigo` binary
-                │  argument parsing,       │  (`rubigo vision train`, `predict`, …)
-                │  one module per command  │
-                └────────────┬─────────────┘
-                             │ uses
-                ┌────────────▼─────────────┐
-                │      rubigo-vision       │  crates/vision: the domain library
-                │  CIFAR-10 data, images,  │  (data, image, model, train, ensemble,
-                │  training, ensembles     │   metrics, predictor)
-                └────────────┬─────────────┘
-                             │ uses (re-exported as `rubigo_vision::nn`)
-                ┌────────────▼─────────────┐
-                │        rubigo-nn         │  crates/nn: a generic neural-network
-                │  layers, losses,         │  framework that knows nothing about
-                │  optimizers, save/load   │  animals or images
-                └──────────────────────────┘
+                              ┌───────────────┐
+                              │  rubigo-cli   │  the `rubigo` binary
+                              └───────┬───────┘
+                              ┌───────▼───────┐
+                              │    rubigo     │  re-exports everything (Cargo features)
+                              └───────┬───────┘
+     ┌──────────┬──────────┬──────────┼──────────┬───────────┬──────────────┐
+  linear      trees      bayes    neighbors     svm     clustering    reduction,
+                                                                     preprocessing,
+     │          │          │          │          │           │        autograd
+     └──────────┴──────────┴──────────┼──────────┴───────────┴──────────────┘
+                              ┌───────▼───────┐          ┌───────────────┐
+                              │  rubigo-core  │◄─────────┤   rubigo-nn   │◄── rubigo-vision
+                              └───────────────┘          └───────────────┘
 ```
 
-This mirrors the split in the [reference project](https://github.com/m-jovanovic/digit-recognizer)
-(`MachineLearning`, `Core`, `Engine` / `DatasetExpansion`). The CLI is the reference's `Engine`
-and `DatasetExpansion` combined.
+The algorithm crates do not depend on each other, so each can be used, tested and compiled
+alone. Everything they share lives in `rubigo-core`:
+
+| Path | Contents |
+|------|----------|
+| `crates/core/src/matrix.rs` | `Matrix`: dense row-major `f64`, products, Gram matrix, column statistics |
+| `crates/core/src/linalg.rs` | Cholesky, LU with partial pivoting (solve, inverse, determinant), Householder QR least squares, cyclic Jacobi eigendecomposition |
+| `crates/core/src/dataset.rs` | `Dataset<T>`: records + targets, splits, folds, bootstrap, stratification |
+| `crates/core/src/traits.rs` | `Fit`, `Predict`, `PredictProba`, `Transformer`, `InverseTransformer`, `ParamGuard` |
+| `crates/core/src/pipeline.rs` | `Pipeline`: a fitted transformer feeding the next step |
+| `crates/core/src/model_selection.rs` | `cross_validate`, `grid_search` |
+| `crates/core/src/metrics.rs` | classification, regression and clustering metrics, `ConfusionMatrix` |
+| `crates/core/src/distance.rs` | Euclidean, Manhattan, Chebyshev, Minkowski and cosine distances |
+| `crates/core/src/csv.rs`, `datasets.rs`, `rng.rs` | CSV reading, synthetic datasets, the seeded SplitMix64 generator |
+
+## The params → fit → model pattern
+
+The design follows [linfa](https://github.com/rust-ml/linfa), and through it scikit-learn,
+with one difference: hyperparameters and learned state are separate types.
+
+```
+KMeans::params()          KMeansParams          ── setters return a new KMeansParams
+      .n_clusters(4)            │
+      .fit(&dataset)?           │ ParamGuard::check()  → Err(InvalidParameter) if out of range
+                                │ validate the data    → Err(EmptyDataset / Shape / …)
+                                ▼
+                             KMeans             ── fitted: centroids(), inertia(), …
+                                │ Predict<usize>, Transformer
+```
+
+An unfitted model cannot be asked to predict, because the type that predicts only exists
+after fitting. A fitted model never changes, so it can be shared between threads. Unsupervised
+algorithms implement `Fit<T>` for every `T`, so they accept labelled datasets and ignore the
+labels.
+
+Randomised algorithms (k-means, forests, boosting, random projections, MLPs) take a `seed`
+and derive one generator per independent unit of work (per tree, per k-means restart) from
+it, in a fixed order. That makes the results identical whatever the number of threads.
+
+## Inside the algorithms
+
+- **Least squares** solves the centred problem with Householder QR, which avoids squaring
+  the condition number as the normal equations would. Ridge uses the normal equations, which
+  are always positive definite once `αI` is added, so Cholesky applies.
+- **Lasso and elastic net** use cyclic coordinate descent with soft-thresholding, and stop
+  on the duality gap like scikit-learn.
+- **Logistic regression** minimises the multinomial log-loss with a from-scratch L-BFGS with
+  a Wolfe line search; softmax uses log-sum-exp.
+- **Trees** share one CART engine: every node sorts each candidate feature once and sweeps
+  the thresholds with running statistics (class counts or moments), so a split costs
+  O(n log n) per feature. Forests and boosting reuse the same engine; boosting fits
+  regression trees to gradients and sets the leaves with a Newton step.
+- **SVMs** use SMO with the second-order working-set selection of Fan, Chen & Lin (the libsvm
+  algorithm) and an LRU cache of kernel rows; `LinearSvc` uses the dual coordinate descent of
+  liblinear.
+- **k-NN** searches a k-d tree (median splits on the widest dimension, pruning on the split
+  plane), and falls back to brute force where that pruning is invalid (cosine).
+- **Gaussian mixtures** run EM in log space with Cholesky factors of the covariances;
+  **agglomerative clustering** uses the nearest-neighbour chain with Lance–Williams updates.
+- **PCA** takes the eigendecomposition of the covariance matrix.
+- **Autograd** records each `Tensor` operation in a graph of reference-counted nodes; `backward`
+  sorts the graph topologically (iteratively, so deep graphs cannot overflow the stack) and
+  applies each operation's vector–Jacobian product. Broadcast gradients are summed back to
+  the input's shape.
+
+## Vision crates
+
+`rubigo-nn` is the layer-based CNN framework and `rubigo-vision` the application built on it
+(previously the whole project, called Pawnet).
 
 | Path | Contents |
 |------|----------|
@@ -48,7 +111,7 @@ and `DatasetExpansion` combined.
 | `crates/vision/src/saliency.rs` | heat maps of the pixels behind a prediction (SmoothGrad) |
 | `crates/cli/src/commands/` | one file per sub-command |
 
-## The network
+## Vision: the network
 
 ```
  32×32 RGB image
@@ -66,7 +129,7 @@ and `DatasetExpansion` combined.
 ```
 
 The activation, initialisation, dropout rate and width are all configurable (see
-[training.md](vision-training.md)). Options can also make it a more modern network:
+[vision-training.md](vision-training.md)). Options can also make it a more modern network:
 
 ```
  32×32 RGB image
@@ -90,7 +153,7 @@ global average pooling. A shortcut is a `Residual` layer: it adds the input of t
 `span` places earlier to its own input, and back-propagation sends the gradient down both
 paths.
 
-## How a prediction is made
+## Vision: how a prediction is made
 
 1. **Load:** JPEG, PNG, PPM or BMP is decoded into an `RgbImage`.
 2. **Fit:** the image is made square by cropping, padding or stretching, then shrunk to
@@ -102,7 +165,7 @@ paths.
 6. **Optional averaging:** over the mirror image (test-time augmentation) and/or over
    several models (an ensemble).
 
-## How training works
+## Vision: how training works
 
 For each mini-batch of 64 images:
 
@@ -133,7 +196,7 @@ linearly over the first N epochs, batch by batch. After each epoch the model is 
 the validation and test sets, and saved if it beats the best epoch so far. `--patience`
 stops training early when no epoch has improved for a while.
 
-## How a convolution is computed
+## Vision: how a convolution is computed
 
 `Conv2d` uses **im2col**: it copies every 3×3 patch of the input into a column of a matrix,
 so the whole convolution becomes one matrix multiplication of the weights
@@ -151,6 +214,10 @@ rules out `std::arch` intrinsics). It relies on auto-vectorisation, so
 `RUSTFLAGS="-C target-cpu=native"` helps further by allowing AVX2 on CPUs that have it.
 
 ## Correctness
+
+Every algorithm crate checks its models against known answers (hand-computed cases,
+scikit-learn and SciPy values) and on the synthetic datasets; `rubigo-autograd` checks every
+operation against central differences. For the CNN framework:
 
 `crates/nn/tests/gradient_check.rs` compares every analytic gradient with a numerical one
 (central finite differences), for every layer type, every activation function and both

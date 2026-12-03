@@ -1,43 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="256" height="256" role="img" aria-label="Pawnet logo">
-  <title>Pawnet</title>
-  <rect x="0" y="0" width="300" height="300" rx="64" fill="#0b1324"/>
-  <rect x="35" y="35" width="22" height="22" rx="5" fill="#fde047" fill-opacity="0.25"/>
-  <rect x="87" y="35" width="22" height="22" rx="5" fill="#fccc44" fill-opacity="0.74"/>
-  <rect x="113" y="35" width="22" height="22" rx="5" fill="#fcc343" fill-opacity="0.68"/>
-  <rect x="165" y="35" width="22" height="22" rx="5" fill="#fcaf40" fill-opacity="0.87"/>
-  <rect x="191" y="35" width="22" height="22" rx="5" fill="#fca63f" fill-opacity="0.65"/>
-  <rect x="243" y="35" width="22" height="22" rx="5" fill="#fb923c" fill-opacity="0.2"/>
-  <rect x="87" y="61" width="22" height="22" rx="5" fill="#fcc343" fill-opacity="0.82"/>
-  <rect x="113" y="61" width="22" height="22" rx="5" fill="#fcb942" fill-opacity="0.76"/>
-  <rect x="165" y="61" width="22" height="22" rx="5" fill="#fca63f" fill-opacity="0.64"/>
-  <rect x="191" y="61" width="22" height="22" rx="5" fill="#fb9c3d" fill-opacity="0.81"/>
-  <rect x="35" y="87" width="22" height="22" rx="5" fill="#fccc44" fill-opacity="0.63"/>
-  <rect x="61" y="87" width="22" height="22" rx="5" fill="#fcc343" fill-opacity="0.78"/>
-  <rect x="217" y="87" width="22" height="22" rx="5" fill="#f98b36" fill-opacity="0.65"/>
-  <rect x="243" y="87" width="22" height="22" rx="5" fill="#f78430" fill-opacity="0.65"/>
-  <rect x="35" y="113" width="22" height="22" rx="5" fill="#fcc343" fill-opacity="0.78"/>
-  <rect x="61" y="113" width="22" height="22" rx="5" fill="#fcb942" fill-opacity="0.93"/>
-  <rect x="217" y="113" width="22" height="22" rx="5" fill="#f78430" fill-opacity="0.67"/>
-  <rect x="243" y="113" width="22" height="22" rx="5" fill="#f57c2a" fill-opacity="0.7"/>
-  <rect x="113" y="165" width="22" height="22" rx="5" fill="#fb923c" fill-opacity="0.86"/>
-  <rect x="139" y="165" width="22" height="22" rx="5" fill="#f98b36" fill-opacity="0.98"/>
-  <rect x="165" y="165" width="22" height="22" rx="5" fill="#f78430" fill-opacity="0.84"/>
-  <rect x="87" y="191" width="22" height="22" rx="5" fill="#fb923c" fill-opacity="0.77"/>
-  <rect x="113" y="191" width="22" height="22" rx="5" fill="#f98b36" fill-opacity="0.99"/>
-  <rect x="139" y="191" width="22" height="22" rx="5" fill="#fff7ed" fill-opacity="1.0"/>
-  <rect x="165" y="191" width="22" height="22" rx="5" fill="#f57c2a" fill-opacity="0.64"/>
-  <rect x="191" y="191" width="22" height="22" rx="5" fill="#f27524" fill-opacity="0.95"/>
-  <rect x="61" y="217" width="22" height="22" rx="5" fill="#fb923c" fill-opacity="0.73"/>
-  <rect x="87" y="217" width="22" height="22" rx="5" fill="#f98b36" fill-opacity="0.67"/>
-  <rect x="113" y="217" width="22" height="22" rx="5" fill="#f78430" fill-opacity="0.66"/>
-  <rect x="139" y="217" width="22" height="22" rx="5" fill="#f57c2a" fill-opacity="0.74"/>
-  <rect x="165" y="217" width="22" height="22" rx="5" fill="#f27524" fill-opacity="0.93"/>
-  <rect x="191" y="217" width="22" height="22" rx="5" fill="#f06e1e" fill-opacity="0.69"/>
-  <rect x="217" y="217" width="22" height="22" rx="5" fill="#ee6618" fill-opacity="0.84"/>
-  <rect x="61" y="243" width="22" height="22" rx="5" fill="#f98b36" fill-opacity="0.86"/>
-  <rect x="87" y="243" width="22" height="22" rx="5" fill="#f78430" fill-opacity="0.76"/>
-  <rect x="113" y="243" width="22" height="22" rx="5" fill="#f57c2a" fill-opacity="0.83"/>
-  <rect x="165" y="243" width="22" height="22" rx="5" fill="#f06e1e" fill-opacity="0.64"/>
-  <rect x="191" y="243" width="22" height="22" rx="5" fill="#ee6618" fill-opacity="0.64"/>
-  <rect x="217" y="243" width="22" height="22" rx="5" fill="#ec5f12" fill-opacity="0.7"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Rubigo logo">
+  <title>Rubigo</title>
+  <polygon points="128,10 230.19,69 128,128 25.81,69" fill="#F8F2E7"/>
+  <polygon points="25.81,69 128,128 128,246 25.81,187" fill="#BB5015"/>
+  <polygon points="128,128 230.19,69 230.19,187 128,246" fill="#E9DFCC"/>
+  <line x1="150.48" y1="155.14" x2="179.1" y2="122.1" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
+  <line x1="150.48" y1="155.14" x2="179.1" y2="157.5" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
+  <line x1="150.48" y1="155.14" x2="179.1" y2="192.9" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
+  <line x1="150.48" y1="192.9" x2="179.1" y2="122.1" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
+  <line x1="150.48" y1="192.9" x2="179.1" y2="157.5" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
+  <line x1="150.48" y1="192.9" x2="179.1" y2="192.9" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
+  <line x1="179.1" y1="122.1" x2="207.71" y2="122.1" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
+  <line x1="179.1" y1="122.1" x2="207.71" y2="159.86" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
+  <line x1="179.1" y1="157.5" x2="207.71" y2="122.1" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
+  <line x1="179.1" y1="157.5" x2="207.71" y2="159.86" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
+  <line x1="179.1" y1="192.9" x2="207.71" y2="122.1" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
+  <line x1="179.1" y1="192.9" x2="207.71" y2="159.86" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
+  <circle cx="150.48" cy="155.14" r="7.32" fill="#F8F2E7" stroke="#201C19" stroke-width="3.84"/>
+  <circle cx="150.48" cy="192.9" r="7.32" fill="#F8F2E7" stroke="#201C19" stroke-width="3.84"/>
+  <circle cx="179.1" cy="122.1" r="7.32" fill="#F8F2E7" stroke="#201C19" stroke-width="3.84"/>
+  <circle cx="179.1" cy="157.5" r="7.32" fill="#F8F2E7" stroke="#201C19" stroke-width="3.84"/>
+  <circle cx="179.1" cy="192.9" r="7.32" fill="#F8F2E7" stroke="#201C19" stroke-width="3.84"/>
+  <circle cx="207.71" cy="122.1" r="7.32" fill="#BB5015" stroke="#201C19" stroke-width="3.84"/>
+  <circle cx="207.71" cy="159.86" r="7.32" fill="#BB5015" stroke="#201C19" stroke-width="3.84"/>
+  <path d="M25.81,69 L128,128 L230.19,69 M128,128 L128,246" fill="none" stroke="#201C19" stroke-width="7.44" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="128,10 230.19,69 230.19,187 128,246 25.81,187 25.81,69" fill="none" stroke="#201C19" stroke-width="12" stroke-linejoin="round"/>
 </svg>
