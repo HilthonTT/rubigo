@@ -225,7 +225,7 @@ pub fn run(opts: &Options) -> AppResult {
         );
         accuracy
     } else {
-        f32::NEG_INFINITY
+        f64::NEG_INFINITY
     };
     let mut improved = false;
     let mut since_best = 0;
@@ -311,8 +311,8 @@ impl TrainingLog {
     fn record(
         &mut self,
         stats: &EpochStats,
-        val_accuracy: Option<f32>,
-        test_accuracy: f32,
+        val_accuracy: Option<f64>,
+        test_accuracy: f64,
         saved: bool,
     ) -> std::io::Result<()> {
         writeln!(

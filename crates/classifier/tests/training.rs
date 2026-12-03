@@ -37,7 +37,7 @@ fn small_net(classes: Vec<String>, dropout: f32, rng: &mut Rng) -> Network {
     net
 }
 
-fn train_and_score(net: &mut Network, config: &TrainConfig, seed: u64) -> f32 {
+fn train_and_score(net: &mut Network, config: &TrainConfig, seed: u64) -> f64 {
     let mut optimizer = Adam::new(config.learning_rate);
     train_with(net, config, &mut optimizer, seed)
 }
@@ -47,7 +47,7 @@ fn train_with(
     config: &TrainConfig,
     optimizer: &mut dyn Optimizer,
     seed: u64,
-) -> f32 {
+) -> f64 {
     let mut rng = Rng::new(seed);
     let train_set = colour_dataset(300, &mut rng);
     let test_set = colour_dataset(90, &mut rng);
@@ -178,7 +178,7 @@ fn ensemble_evaluates_like_its_members() {
     let best_member = members
         .iter()
         .map(|m| train::evaluate(m, &data, 2, false).accuracy())
-        .fold(0.0, f32::max);
+        .fold(0.0, f64::max);
     let ensemble = Ensemble::new(members).unwrap();
     let accuracy = train::evaluate(&ensemble, &data, 2, true).accuracy();
     assert!(
