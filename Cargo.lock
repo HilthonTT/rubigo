@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "rubigo-bayes"
+version = "0.3.0"
+dependencies = [
+ "rubigo-core",
+]
+
+[[package]]
 name = "rubigo-cli"
 version = "0.3.0"
 dependencies = [
