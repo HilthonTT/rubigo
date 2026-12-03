@@ -14,6 +14,13 @@ name = "rubigo-core"
 version = "0.3.0"
 
 [[package]]
+name = "rubigo-linear"
+version = "0.3.0"
+dependencies = [
+ "rubigo-core",
+]
+
+[[package]]
 name = "rubigo-nn"
 version = "0.3.0"
 dependencies = [

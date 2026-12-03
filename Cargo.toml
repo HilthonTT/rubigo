@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/core",
+    "crates/linear",
     "crates/nn",
     "crates/vision",
     "crates/cli",
@@ -16,6 +17,7 @@ repository = "https://github.com/HilthonTT/rubigo"
 
 [workspace.dependencies]
 rubigo-core = { path = "crates/core", version = "0.3.0" }
+rubigo-linear = { path = "crates/linear", version = "0.3.0" }
 rubigo-nn = { path = "crates/nn", version = "0.3.0" }
 rubigo-vision = { path = "crates/vision", version = "0.3.0" }
 
