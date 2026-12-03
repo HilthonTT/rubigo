@@ -1,0 +1,318 @@
+//! Gradient-descent optimizers, in the style of `torch.optim`: each owns handles to the
+//! parameters it updates and reads their accumulated gradients in [`Optimizer::step`].
+//!
+//! ```
+//! use rubigo_autograd::optim::{Adam, Optimizer};
+//! use rubigo_autograd::Tensor;
+//!
+//! // Minimise (x − 3)².
+//! let x = Tensor::scalar(0.0).requires_grad();
+//! let mut opt = Adam::new(vec![x.clone()], 0.1);
+//! for _ in 0..300 {
+//!     opt.zero_grad();
+//!     x.add_scalar(-3.0).powf(2.0).backward();
+//!     opt.step();
+//! }
+//! assert!((x.item() - 3.0).abs() < 1e-2);
+//! ```
+
+use crate::tensor::Tensor;
+
+/// Updates parameters from their gradients.
+pub trait Optimizer {
+    /// Applies one update to every parameter that has a gradient; parameters without
+    /// one (e.g. unused in the last forward pass) are left alone.
+    fn step(&mut self);
+
+    /// The parameters being optimised.
+    fn parameters(&self) -> &[Tensor];
+
+    /// Clears the gradients of all parameters; call it before each `backward`.
+    fn zero_grad(&self) {
+        self.parameters().iter().for_each(Tensor::zero_grad);
+    }
+
+    /// The current learning rate.
+    fn learning_rate(&self) -> f64;
+
+    /// Changes the learning rate, e.g. from a schedule.
+    fn set_learning_rate(&mut self, learning_rate: f64);
+}
+
+/// Scales all gradients down so their combined L2 norm is at most `max_norm`, like
+/// `torch.nn.utils.clip_grad_norm_`. Returns the norm before clipping.
+pub fn clip_grad_norm(parameters: &[Tensor], max_norm: f64) -> f64 {
+    let grads: Vec<Option<Vec<f64>>> = parameters.iter().map(Tensor::grad).collect();
+    let norm = grads
+        .iter()
+        .flatten()
+        .flatten()
+        .map(|g| g * g)
+        .sum::<f64>()
+        .sqrt();
+    if norm > max_norm && norm > 0.0 {
+        let scale = max_norm / norm;
+        for (p, g) in parameters.iter().zip(grads) {
+            if let Some(g) = g {
+                p.set_grad(Some(g.into_iter().map(|v| v * scale).collect()));
+            }
+        }
+    }
+    norm
+}
+
+/// Allocates zeroed per-parameter state once.
+fn state_for(state: &mut Vec<Vec<f64>>, params: &[Tensor]) {
+    if state.len() != params.len() {
+        *state = params.iter().map(|p| vec![0.0; p.numel()]).collect();
+    }
+}
+
+/// Stochastic gradient descent with optional momentum, Nesterov momentum and L2 weight
+/// decay, matching `torch.optim.SGD`:
+/// `g ← g + λθ`, `v ← μv + g`, `θ ← θ − η·(nesterov ? g + μv : v)`.
+#[derive(Clone, Debug)]
+pub struct Sgd {
+    params: Vec<Tensor>,
+    learning_rate: f64,
+    momentum: f64,
+    nesterov: bool,
+    weight_decay: f64,
+    velocity: Vec<Vec<f64>>,
+}
+
+impl Sgd {
+    /// Plain SGD with learning rate `learning_rate`.
+    pub fn new(params: Vec<Tensor>, learning_rate: f64) -> Sgd {
+        Sgd {
+            params,
+            learning_rate,
+            momentum: 0.0,
+            nesterov: false,
+            weight_decay: 0.0,
+            velocity: Vec::new(),
+        }
+    }
+
+    /// Momentum factor `μ` (default 0).
+    pub fn momentum(mut self, momentum: f64) -> Sgd {
+        self.momentum = momentum;
+        self
+    }
+
+    /// Uses Nesterov momentum (default off).
+    pub fn nesterov(mut self, nesterov: bool) -> Sgd {
+        self.nesterov = nesterov;
+        self
+    }
+
+    /// L2 penalty `λ` added to the gradient (default 0).
+    pub fn weight_decay(mut self, weight_decay: f64) -> Sgd {
+        self.weight_decay = weight_decay;
+        self
+    }
+}
+
+impl Optimizer for Sgd {
+    fn step(&mut self) {
+        state_for(&mut self.velocity, &self.params);
+        for (p, v) in self.params.iter().zip(&mut self.velocity) {
+            let Some(grad) = p.grad() else { continue };
+            let mut theta = p.data_mut();
+            for ((t, mut g), v) in theta.iter_mut().zip(grad).zip(v.iter_mut()) {
+                g += self.weight_decay * *t;
+                let update = if self.momentum == 0.0 {
+                    g
+                } else {
+                    *v = self.momentum * *v + g;
+                    if self.nesterov {
+                        g + self.momentum * *v
+                    } else {
+                        *v
+                    }
+                };
+                *t -= self.learning_rate * update;
+            }
+        }
+    }
+
+    fn parameters(&self) -> &[Tensor] {
+        &self.params
+    }
+
+    fn learning_rate(&self) -> f64 {
+        self.learning_rate
+    }
+
+    fn set_learning_rate(&mut self, learning_rate: f64) {
+        self.learning_rate = learning_rate;
+    }
+}
+
+/// Shared moment estimates of [`Adam`] and [`AdamW`].
+#[derive(Clone, Debug)]
+struct Moments {
+    beta1: f64,
+    beta2: f64,
+    eps: f64,
+    t: i32,
+    m: Vec<Vec<f64>>,
+    v: Vec<Vec<f64>>,
+}
+
+impl Moments {
+    fn new() -> Moments {
+        Moments {
+            beta1: 0.9,
+            beta2: 0.999,
+            eps: 1e-8,
+            t: 0,
+            m: Vec::new(),
+            v: Vec::new(),
+        }
+    }
+
+    /// One Adam update. `l2` is added to the gradient (coupled weight decay); `decoupled`
+    /// shrinks the weights directly (AdamW).
+    fn step(&mut self, params: &[Tensor], learning_rate: f64, l2: f64, decoupled: f64) {
+        state_for(&mut self.m, params);
+        state_for(&mut self.v, params);
+        self.t = self.t.saturating_add(1);
+        let c1 = 1.0 - self.beta1.powi(self.t);
+        let c2 = 1.0 - self.beta2.powi(self.t);
+        for ((p, m), v) in params.iter().zip(&mut self.m).zip(&mut self.v) {
+            let Some(grad) = p.grad() else { continue };
+            let mut theta = p.data_mut();
+            for (((t, mut g), m), v) in theta
+                .iter_mut()
+                .zip(grad)
+                .zip(m.iter_mut())
+                .zip(v.iter_mut())
+            {
+                g += l2 * *t;
+                *m = self.beta1 * *m + (1.0 - self.beta1) * g;
+                *v = self.beta2 * *v + (1.0 - self.beta2) * g * g;
+                *t -= learning_rate * decoupled * *t;
+                *t -= learning_rate * (*m / c1) / ((*v / c2).sqrt() + self.eps);
+            }
+        }
+    }
+}
+
+macro_rules! adam_setters {
+    ($name:ident) => {
+        impl $name {
+            /// Decay rates of the first and second moment estimates (default 0.9, 0.999).
+            pub fn betas(mut self, beta1: f64, beta2: f64) -> $name {
+                self.moments.beta1 = beta1;
+                self.moments.beta2 = beta2;
+                self
+            }
+
+            /// Term added to the denominator for stability (default 1e-8).
+            pub fn eps(mut self, eps: f64) -> $name {
+                self.moments.eps = eps;
+                self
+            }
+        }
+    };
+}
+
+/// Adam (Kingma & Ba, 2015) with optional L2 weight decay added to the gradient, matching
+/// `torch.optim.Adam`.
+#[derive(Clone, Debug)]
+pub struct Adam {
+    params: Vec<Tensor>,
+    learning_rate: f64,
+    weight_decay: f64,
+    moments: Moments,
+}
+
+impl Adam {
+    /// Adam with learning rate `learning_rate` (1e-3 is the usual default).
+    pub fn new(params: Vec<Tensor>, learning_rate: f64) -> Adam {
+        Adam {
+            params,
+            learning_rate,
+            weight_decay: 0.0,
+            moments: Moments::new(),
+        }
+    }
+
+    /// L2 penalty `λ` added to the gradient (default 0). For decoupled decay use
+    /// [`AdamW`].
+    pub fn weight_decay(mut self, weight_decay: f64) -> Adam {
+        self.weight_decay = weight_decay;
+        self
+    }
+}
+
+adam_setters!(Adam);
+
+impl Optimizer for Adam {
+    fn step(&mut self) {
+        self.moments
+            .step(&self.params, self.learning_rate, self.weight_decay, 0.0);
+    }
+
+    fn parameters(&self) -> &[Tensor] {
+        &self.params
+    }
+
+    fn learning_rate(&self) -> f64 {
+        self.learning_rate
+    }
+
+    fn set_learning_rate(&mut self, learning_rate: f64) {
+        self.learning_rate = learning_rate;
+    }
+}
+
+/// AdamW (Loshchilov & Hutter, 2019): Adam with weight decay decoupled from the
+/// gradient, `θ ← θ − η·λ·θ` each step, matching `torch.optim.AdamW`.
+#[derive(Clone, Debug)]
+pub struct AdamW {
+    params: Vec<Tensor>,
+    learning_rate: f64,
+    weight_decay: f64,
+    moments: Moments,
+}
+
+impl AdamW {
+    /// AdamW with learning rate `learning_rate` and weight decay 0.01.
+    pub fn new(params: Vec<Tensor>, learning_rate: f64) -> AdamW {
+        AdamW {
+            params,
+            learning_rate,
+            weight_decay: 0.01,
+            moments: Moments::new(),
+        }
+    }
+
+    /// Decoupled weight decay `λ` (default 0.01).
+    pub fn weight_decay(mut self, weight_decay: f64) -> AdamW {
+        self.weight_decay = weight_decay;
+        self
+    }
+}
+
+adam_setters!(AdamW);
+
+impl Optimizer for AdamW {
+    fn step(&mut self) {
+        self.moments
+            .step(&self.params, self.learning_rate, 0.0, self.weight_decay);
+    }
+
+    fn parameters(&self) -> &[Tensor] {
+        &self.params
+    }
+
+    fn learning_rate(&self) -> f64 {
+        self.learning_rate
+    }
+
+    fn set_learning_rate(&mut self, learning_rate: f64) {
+        self.learning_rate = learning_rate;
+    }
+}

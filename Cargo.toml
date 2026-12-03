@@ -10,6 +10,7 @@ members = [
     "crates/reduction",
     "crates/preprocessing",
     "crates/svm",
+    "crates/autograd",
     "crates/nn",
     "crates/vision",
     "crates/cli",
@@ -32,6 +33,7 @@ rubigo-clustering = { path = "crates/clustering", version = "0.3.0" }
 rubigo-reduction = { path = "crates/reduction", version = "0.3.0" }
 rubigo-preprocessing = { path = "crates/preprocessing", version = "0.3.0" }
 rubigo-svm = { path = "crates/svm", version = "0.3.0" }
+rubigo-autograd = { path = "crates/autograd", version = "0.3.0" }
 rubigo-nn = { path = "crates/nn", version = "0.3.0" }
 rubigo-vision = { path = "crates/vision", version = "0.3.0" }
 
