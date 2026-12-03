@@ -1,0 +1,14 @@
+[package]
+name = "rubigo-svm"
+description = "Support vector machines for Rubigo: kernel SVC (SMO) and linear SVM."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rubigo-core.workspace = true
+
+[lints]
+workspace = true

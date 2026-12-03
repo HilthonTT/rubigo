@@ -42,6 +42,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rubigo-svm"
+version = "0.3.0"
+dependencies = [
+ "rubigo-core",
+]
+
+[[package]]
 name = "rubigo-trees"
 version = "0.3.0"
 dependencies = [
