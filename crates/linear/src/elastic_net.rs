@@ -151,7 +151,8 @@ impl Fit<f64> for ElasticNetParams {
             }
             let small_step = max_weight == 0.0 || max_change / max_weight < self.tol;
             if (small_step || n_iter == self.max_iter)
-                && duality_gap(&columns, &data.y, &residual, &w, l1, l2) < gap_tol
+                // `<=`: a constant target has ‖y‖² = 0 and an optimal gap of exactly 0.
+                && duality_gap(&columns, &data.y, &residual, &w, l1, l2) <= gap_tol
             {
                 converged = true;
                 break;
@@ -375,6 +376,19 @@ mod tests {
             .fit(&data)
             .unwrap();
         assert_eq!(origin.intercept(), 0.0);
+    }
+
+    #[test]
+    fn constant_target_converges_immediately() {
+        // Centred y is all zeros: w = 0 is optimal with a duality gap of exactly 0, so the
+        // tolerance tol·‖y‖² = 0 must count as met.
+        let x = Matrix::from_rows(&[[1.0], [2.0], [3.0]]);
+        let data = Dataset::new(x, vec![5.0, 5.0, 5.0]);
+        let model = Lasso::params().alpha(0.1).fit(&data).unwrap();
+        assert!(model.converged());
+        assert_eq!(model.n_iter(), 1);
+        assert_eq!(model.coefficients(), &[0.0]);
+        assert!((model.intercept() - 5.0).abs() < 1e-12);
     }
 
     #[test]

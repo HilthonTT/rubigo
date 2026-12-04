@@ -95,6 +95,35 @@ fn parameters_without_gradients_are_left_alone() {
 }
 
 #[test]
+fn adam_bias_correction_counts_steps_per_parameter() {
+    // `late` has no gradient in the first step. As in PyTorch, its first update must
+    // still be fully bias-corrected: m̂ = g and v̂ = g², so it moves by exactly −lr·sign(g).
+    for adamw in [false, true] {
+        let (early, late) = (
+            Tensor::scalar(0.0).requires_grad(),
+            Tensor::scalar(0.0).requires_grad(),
+        );
+        let params = vec![early.clone(), late.clone()];
+        let mut opt: Box<dyn Optimizer> = if adamw {
+            Box::new(AdamW::new(params, 0.1))
+        } else {
+            Box::new(Adam::new(params, 0.1))
+        };
+        opt.zero_grad();
+        early.mul_scalar(2.0).backward();
+        opt.step();
+        opt.zero_grad();
+        late.mul_scalar(2.0).backward();
+        opt.step();
+        assert!(
+            (late.item() + 0.1).abs() < 1e-6,
+            "adamw = {adamw}: first update moved by {}",
+            late.item()
+        );
+    }
+}
+
+#[test]
 fn clipping_rescales_the_global_norm() {
     let a = Tensor::param(vec![0.0, 0.0], &[2]);
     let b = Tensor::param(vec![0.0], &[1]);

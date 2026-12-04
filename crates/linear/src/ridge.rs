@@ -152,6 +152,18 @@ mod tests {
     }
 
     #[test]
+    fn alpha_zero_with_collinear_features_is_an_error() {
+        // The second column is 3× the first, so XᵀX is singular; rounding must not let
+        // the Cholesky factorisation through with arbitrary weights.
+        let x = Matrix::from_rows(&[[1.0, 3.0], [2.0, 6.0], [3.0, 9.0], [4.0, 12.0]]);
+        let data = Dataset::new(x, vec![1.0, 2.0, 3.0, 5.0]);
+        assert!(matches!(
+            Ridge::params().alpha(0.0).fit(&data),
+            Err(Error::Linalg(_))
+        ));
+    }
+
+    #[test]
     fn constant_feature_gets_zero_weight() {
         let x = Matrix::from_rows(&[[1.0, 4.0], [2.0, 4.0], [3.0, 4.0]]);
         let model = Ridge::params()

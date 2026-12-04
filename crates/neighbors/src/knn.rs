@@ -223,7 +223,19 @@ fn neighbor_weights(neighbors: &[Neighbor], weights: Weights) -> Vec<f64> {
                     .map(|&(_, d)| f64::from(u8::from(exact(d))))
                     .collect()
             } else {
-                neighbors.iter().map(|&(_, d)| 1.0 / d).collect()
+                // `nearest / d` is `1 / d` up to a common factor, which the vote's
+                // normalisation removes, but it stays in (0, 1]: the sum of the raw
+                // inverses can overflow for tiny distances (two at 1e-308).
+                let nearest = neighbors
+                    .iter()
+                    .map(|&(_, d)| d)
+                    .fold(f64::INFINITY, f64::min);
+                if nearest.is_infinite() {
+                    // Every distance overflowed: nothing tells them apart.
+                    vec![1.0; neighbors.len()]
+                } else {
+                    neighbors.iter().map(|&(_, d)| nearest / d).collect()
+                }
             }
         }
     }
@@ -404,6 +416,47 @@ mod tests {
         // An exact match decides alone.
         let exact = model.predict_proba(&Matrix::from_rows(&[[10.0]]));
         assert_eq!((exact[(0, 0)], exact[(0, 1)]), (0.0, 1.0));
+    }
+
+    #[test]
+    fn distance_weights_do_not_overflow_on_tiny_distances() {
+        // Manhattan distances of 1e-308 are normal numbers, but their
+        // inverses sum past f64::MAX; the vote must still be normalised.
+        let x = Matrix::from_rows(&[[1e-308], [-1e-308], [5.0]]);
+        let data = Dataset::new(x, vec![1, 1, 0]);
+        let query = Matrix::from_rows(&[[0.0]]);
+        let model = KNeighborsClassifier::params()
+            .k(2)
+            .weights(Weights::Distance)
+            .distance(Distance::Manhattan)
+            .fit(&data)
+            .unwrap();
+        assert_eq!(model.predict(&query), vec![1]);
+        assert_eq!(model.predict_proba(&query)[(0, 1)], 1.0);
+
+        let regressor = KNeighborsRegressor::params()
+            .k(2)
+            .weights(Weights::Distance)
+            .distance(Distance::Manhattan)
+            .fit(&data.map_targets(|&t| 3.0 * t as f64))
+            .unwrap();
+        assert!((regressor.predict(&query)[0] - 3.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn distance_weights_with_infinite_distances_are_finite() {
+        // Finite records whose Euclidean distance overflows to +∞: 1/∞ weighs nothing,
+        // so every neighbour would get weight 0 and the vote would be 0/0.
+        let x = Matrix::from_rows(&[[1e308, 1e308], [-1e308, -1e308]]);
+        let data = Dataset::new(x, vec![0, 1]);
+        let model = KNeighborsClassifier::params()
+            .k(2)
+            .weights(Weights::Distance)
+            .fit(&data)
+            .unwrap();
+        let proba = model.predict_proba(&Matrix::from_rows(&[[-1e308, 1e308]]));
+        assert!(proba.is_finite(), "{proba:?}");
+        assert!((proba[(0, 0)] + proba[(0, 1)] - 1.0).abs() < 1e-12);
     }
 
     #[test]

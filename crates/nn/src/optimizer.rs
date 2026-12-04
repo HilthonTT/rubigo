@@ -21,7 +21,9 @@ pub fn clip_gradients(grads: &mut [Vec<f32>], max_norm: f32) -> f32 {
 
 /// Allocates zeroed per-layer state shaped like `grads`, once.
 fn ensure_state(state: &mut Vec<Vec<f32>>, grads: &[Vec<f32>]) {
-    if state.len() != grads.len() {
+    // Compare every layer's size, not only the layer count: reusing an optimizer on a
+    // network of the same depth but other sizes must not silently skip parameters.
+    if state.len() != grads.len() || state.iter().zip(grads).any(|(s, g)| s.len() != g.len()) {
         *state = grads.iter().map(|g| vec![0.0; g.len()]).collect();
     }
 }
@@ -206,6 +208,17 @@ mod tests {
             opt.step(&mut [x.as_mut_slice()], &grad);
         }
         assert!((x[0] - 3.0).abs() < 1e-2, "ended at {}", x[0]);
+    }
+
+    #[test]
+    fn reused_optimizer_updates_every_parameter_of_a_resized_network() {
+        // Same layer count, larger layer: every weight must still move.
+        let mut opt = Adam::new(0.1);
+        let mut small = vec![0.0f32];
+        opt.step(&mut [small.as_mut_slice()], &[vec![1.0]]);
+        let mut big = vec![0.0f32; 3];
+        opt.step(&mut [big.as_mut_slice()], &[vec![1.0; 3]]);
+        assert!(big.iter().all(|&w| w < 0.0), "{big:?}");
     }
 
     #[test]

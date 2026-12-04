@@ -315,3 +315,44 @@ fn regressor_checks_the_feature_count() {
     let tree = DecisionTreeRegressor::params().fit(&data).unwrap();
     tree.predict(&Matrix::zeros(1, 2));
 }
+
+/// Fits a depth-2 regression tree on `x = 0, 1, …` and checks it reproduces `y` (up to
+/// rounding), which the best depth-2 tree does for these targets.
+fn assert_depth_two_tree_is_exact(y: Vec<f64>) {
+    let x = Matrix::from_fn(y.len(), 1, |i, _| i as f64);
+    let data = Dataset::new(x.clone(), y.clone());
+    let tree = DecisionTreeRegressor::params()
+        .max_depth(Some(2))
+        .fit(&data)
+        .unwrap();
+    for (p, t) in tree.predict(&x).iter().zip(&y) {
+        assert!((p - t).abs() < 1e-6, "predicted {p}, target {t}");
+    }
+}
+
+#[test]
+fn regressor_resolves_small_differences_on_large_targets() {
+    // The right half sits at 1e9 and steps by 1 at x = 15. Variances computed around the
+    // global mean lose that step to cancellation in Σy².
+    let y = (0..20)
+        .map(|i| match i {
+            0..10 => 0.0,
+            10..15 => 1e9,
+            _ => 1e9 + 1.0,
+        })
+        .collect();
+    assert_depth_two_tree_is_exact(y);
+}
+
+#[test]
+fn regressor_is_not_blinded_by_an_outlier() {
+    // Once the outlier is split off, the rest is a clean 0/1 step at x = 5.5.
+    let y = (0..12)
+        .map(|i| match i {
+            0 => 1e9,
+            1..6 => 0.0,
+            _ => 1.0,
+        })
+        .collect();
+    assert_depth_two_tree_is_exact(y);
+}

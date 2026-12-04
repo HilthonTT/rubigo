@@ -25,18 +25,21 @@ pub struct Csv {
 }
 
 impl Csv {
-    /// Reads a file. The delimiter is `;` or a tab if the first line contains one and
-    /// no comma, otherwise `,`. A first line with any non-numeric cell is a header.
+    /// Reads a file. The format is taken from the first line that is not blank or a
+    /// `#` comment: the delimiter is `;` or a tab if that line contains one and no comma
+    /// (outside quotes), otherwise `,`. A first line with any non-numeric cell is a header.
     pub fn read(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
         let text = std::fs::read_to_string(path)
             .map_err(|e| Error::parse(format!("cannot read {}: {e}", path.display())))?;
-        let first = text.lines().next().unwrap_or("");
-        let delimiter = if first.contains(',') {
+        let text = strip_bom(&text);
+        let first = text.lines().find(|l| !is_skipped(l)).unwrap_or("");
+        let unquoted = unquoted_chars(first);
+        let delimiter = if unquoted.contains(',') {
             b','
-        } else if first.contains(';') {
+        } else if unquoted.contains(';') {
             b';'
-        } else if first.contains('\t') {
+        } else if unquoted.contains('\t') {
             b'\t'
         } else {
             b','
@@ -44,7 +47,7 @@ impl Csv {
         let has_header = split_line(first, delimiter)
             .iter()
             .any(|c| c.trim().parse::<f64>().is_err());
-        Self::parse(&text, delimiter, has_header)
+        Self::parse(text, delimiter, has_header)
     }
 
     /// Parses CSV text. Fields may be quoted with `"` (a doubled `""` is a quote); blank
@@ -53,8 +56,8 @@ impl Csv {
         let mut header = Vec::new();
         let mut rows = Vec::new();
         let mut lines = Vec::new();
-        for (number, line) in text.lines().enumerate().map(|(i, l)| (i + 1, l)) {
-            if line.trim().is_empty() || line.starts_with('#') {
+        for (number, line) in strip_bom(text).lines().enumerate().map(|(i, l)| (i + 1, l)) {
+            if is_skipped(line) {
                 continue;
             }
             let cells: Vec<String> = split_line(line, delimiter)
@@ -202,6 +205,38 @@ fn parse_number(cell: &str, line: usize, column: &str) -> Result<f64> {
     })
 }
 
+/// Drops a UTF-8 byte order mark, which spreadsheet programs often write.
+fn strip_bom(text: &str) -> &str {
+    text.strip_prefix('\u{feff}').unwrap_or(text)
+}
+
+/// Blank lines and `#` comments carry no data.
+fn is_skipped(line: &str) -> bool {
+    line.trim().is_empty() || line.starts_with('#')
+}
+
+/// The characters of `line` that are outside `"` quotes.
+fn unquoted_chars(line: &str) -> String {
+    let mut quoted = false;
+    line.chars()
+        .filter(|&c| {
+            if c == '"' {
+                quoted = !quoted;
+            }
+            !quoted && c != '"'
+        })
+        .collect()
+}
+
+/// Quotes a cell when it contains a delimiter, a quote or a line break.
+fn quote_cell(cell: &str) -> String {
+    if cell.contains([',', ';', '\t', '"', '\n', '\r']) {
+        format!("\"{}\"", cell.replace('"', "\"\""))
+    } else {
+        cell.to_string()
+    }
+}
+
 fn split_line(line: &str, delimiter: u8) -> Vec<String> {
     let delimiter = delimiter as char;
     let mut cells = Vec::new();
@@ -225,12 +260,13 @@ fn split_line(line: &str, delimiter: u8) -> Vec<String> {
 
 /// Writes records (and optionally a target column) as CSV text.
 pub fn to_csv_string(records: &Matrix, header: &[String], targets: Option<&[String]>) -> String {
+    let header: Vec<String> = header.iter().map(|h| quote_cell(h)).collect();
     let mut out = header.join(",");
     out.push('\n');
     for (i, row) in records.iter_rows().enumerate() {
         let mut cells: Vec<String> = row.iter().map(f64::to_string).collect();
         if let Some(t) = targets {
-            cells.push(t[i].clone());
+            cells.push(quote_cell(&t[i]));
         }
         out += &cells.join(",");
         out.push('\n');
@@ -263,6 +299,53 @@ mod tests {
         let d = csv.classification(None).unwrap();
         assert_eq!(d.target_names(), ["1", "2", "10"]);
         assert_eq!(d.targets(), &[2, 1, 0]);
+    }
+
+    fn read_text(name: &str, text: &str) -> Csv {
+        let path = std::env::temp_dir().join(format!("rubigo-csv-{}-{name}", std::process::id()));
+        std::fs::write(&path, text).unwrap();
+        let csv = Csv::read(&path);
+        let _ = std::fs::remove_file(&path);
+        csv.unwrap()
+    }
+
+    #[test]
+    fn read_detects_format_from_the_first_content_line() {
+        // Leading blank line and comment: no header row is lost to them.
+        let csv = read_text("blank", "\n# made by hand\n1,2\n3,4\n5,6\n");
+        assert_eq!(csv.len(), 3);
+        assert_eq!(csv.header(), ["x0", "x1"]);
+        let csv = read_text("comment", "# notes\na;b\n1;2\n");
+        assert_eq!(csv.header(), ["a", "b"]);
+        assert_eq!(csv.len(), 1);
+        // A comma inside a quoted header cell does not make `,` the delimiter.
+        let csv = read_text("quoted", "\"a, b\";c\n1;2\n");
+        assert_eq!(csv.header(), ["a, b", "c"]);
+    }
+
+    #[test]
+    fn byte_order_mark_is_not_part_of_the_first_name() {
+        let csv = read_text("bom", "\u{feff}a,b\n1,2\n");
+        assert_eq!(csv.header(), ["a", "b"]);
+        let csv = Csv::parse("\u{feff}a,b\n1,2\n", b',', true).unwrap();
+        assert_eq!(csv.column_index(Some("a")).unwrap(), 0);
+    }
+
+    #[test]
+    fn written_csv_round_trips_cells_that_need_quotes() {
+        let records = Matrix::from_rows(&[[1.0, 2.0]]);
+        let header = [
+            "x,1".to_string(),
+            "say \"hi\"".to_string(),
+            "label".to_string(),
+        ];
+        let targets = ["a,b".to_string()];
+        let text = to_csv_string(&records, &header, Some(&targets));
+        let csv = Csv::parse(&text, b',', true).unwrap();
+        assert_eq!(csv.header(), header);
+        let d = csv.classification(None).unwrap();
+        assert_eq!(d.target_names(), ["a,b"]);
+        assert_eq!(d.records().row(0), &[1.0, 2.0]);
     }
 
     #[test]

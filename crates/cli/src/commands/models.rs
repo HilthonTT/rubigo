@@ -189,6 +189,40 @@ pub fn select<'a, T>(
         .collect()
 }
 
+/// Picks models for `rubigo demo`, where one list may name classifiers and regressors
+/// together: each name is looked up in both tables (`knn` names one of each), and a
+/// name found in neither is an error.
+#[allow(clippy::type_complexity)]
+pub fn select_both(
+    spec: &str,
+) -> std::result::Result<(Vec<&'static Model<usize>>, Vec<&'static Model<f64>>), String> {
+    if spec == "all" {
+        return Ok((CLASSIFIERS.iter().collect(), REGRESSORS.iter().collect()));
+    }
+    let (mut classifiers, mut regressors) = (Vec::new(), Vec::new());
+    for name in spec.split(',').map(str::trim) {
+        let classifier = CLASSIFIERS.iter().find(|m| m.name == name);
+        let regressor = REGRESSORS.iter().find(|m| m.name == name);
+        if classifier.is_none() && regressor.is_none() {
+            return Err(format!("unknown model `{name}` (run `rubigo models`)"));
+        }
+        classifiers.extend(classifier);
+        regressors.extend(regressor);
+    }
+    Ok((classifiers, regressors))
+}
+
+/// Rejects a fold count cross-validation cannot use on `n` rows, so the command fails
+/// instead of printing a failure for every model and exiting successfully.
+pub fn check_folds(folds: usize, n: usize) -> std::result::Result<(), String> {
+    if folds < 2 || folds > n {
+        return Err(format!(
+            "--folds must be between 2 and the number of rows ({n}), got {folds}"
+        ));
+    }
+    Ok(())
+}
+
 pub struct Outcome {
     pub name: &'static str,
     pub result: Result<CrossValidation>,
@@ -250,6 +284,32 @@ mod tests {
         assert_eq!(select(CLASSIFIERS, "all").unwrap().len(), CLASSIFIERS.len());
         assert_eq!(select(CLASSIFIERS, "tree, knn").unwrap()[1].name, "knn");
         assert!(select(REGRESSORS, "logistic").is_err());
+    }
+
+    #[test]
+    fn demo_selection_mixes_classifiers_and_regressors() {
+        let names = |models: &[&Model<usize>]| models.iter().map(|m| m.name).collect::<Vec<_>>();
+        let (c, r) = select_both("svm,svr").unwrap();
+        assert_eq!(names(&c), ["svm"]);
+        assert_eq!(r.iter().map(|m| m.name).collect::<Vec<_>>(), ["svr"]);
+        // `logistic` is only a classifier: it must not be dropped because of `svr`.
+        let (c, r) = select_both("logistic, svr").unwrap();
+        assert_eq!(names(&c), ["logistic"]);
+        assert_eq!(r.len(), 1);
+        let (c, r) = select_both("knn").unwrap();
+        assert_eq!((c.len(), r.len()), (1, 1));
+        assert!(select_both("knn,nope").is_err());
+        let (c, r) = select_both("all").unwrap();
+        assert_eq!((c.len(), r.len()), (CLASSIFIERS.len(), REGRESSORS.len()));
+    }
+
+    #[test]
+    fn fold_counts_are_checked() {
+        assert!(check_folds(1, 10).is_err());
+        assert!(check_folds(0, 10).is_err());
+        assert!(check_folds(11, 10).is_err());
+        assert!(check_folds(5, 0).is_err());
+        assert!(check_folds(2, 10).is_ok() && check_folds(10, 10).is_ok());
     }
 
     #[test]

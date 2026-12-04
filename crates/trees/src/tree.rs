@@ -259,7 +259,7 @@ pub(crate) fn grow_regressor(
     samples: Vec<usize>,
     rng: &mut Rng,
 ) -> Result<DecisionTreeRegressor> {
-    let criterion = VarianceCriterion::new(targets, &samples);
+    let criterion = VarianceCriterion::new(targets);
     let tree = cart::build(&criterion, columns, samples, config, rng)?;
     Ok(DecisionTreeRegressor { tree })
 }

@@ -50,7 +50,9 @@ impl MaxFeatures {
             MaxFeatures::All => n_features,
             MaxFeatures::Sqrt => d.sqrt().ceil() as usize,
             MaxFeatures::Log2 => d.log2().ceil() as usize,
-            MaxFeatures::Fraction(f) => (f * d).ceil() as usize,
+            // The slack keeps a product that should be whole (0.07 × 100 evaluates to
+            // 7.000000000000001) from rounding up to the next integer.
+            MaxFeatures::Fraction(f) => (f * d - 1e-9).ceil() as usize,
             MaxFeatures::Count(k) => {
                 ensure!(
                     k <= n_features,
@@ -238,30 +240,25 @@ impl Criterion for ClassCriterion<'_> {
 }
 
 /// Mean squared error (variance) of real targets.
-///
-/// The targets are centred on construction so that the running `Σy²` stays well
-/// conditioned; the offset is added back to node values.
 pub(crate) struct VarianceCriterion<'a> {
     targets: &'a [f64],
-    centred: Vec<f64>,
-    offset: f64,
 }
 
 impl<'a> VarianceCriterion<'a> {
-    /// `samples` are the records the tree is grown on; their mean is the centre.
-    pub fn new(targets: &'a [f64], samples: &[usize]) -> Self {
-        let offset = samples.iter().map(|&s| targets[s]).sum::<f64>() / samples.len().max(1) as f64;
-        Self {
-            targets,
-            centred: targets.iter().map(|t| t - offset).collect(),
-            offset,
-        }
+    pub fn new(targets: &'a [f64]) -> Self {
+        Self { targets }
     }
 }
 
+/// Sums of the targets shifted by `shift`, the first target added to an empty set.
+///
+/// Shifting by a value of the set itself keeps the running `Σy²` well conditioned in
+/// every node: with a single global centre, a node whose targets are far from it (say
+/// all near 1e9) would lose its variance to cancellation in `Σy²/n − mean²`.
 #[derive(Clone, Debug)]
 pub(crate) struct Moments {
     n: f64,
+    shift: f64,
     sum: f64,
     sum_sq: f64,
 }
@@ -272,20 +269,27 @@ impl Criterion for VarianceCriterion<'_> {
     fn empty(&self) -> Moments {
         Moments {
             n: 0.0,
+            shift: 0.0,
             sum: 0.0,
             sum_sq: 0.0,
         }
     }
 
     fn add(&self, stats: &mut Moments, sample: usize) {
-        let y = self.centred[sample];
+        if stats.n <= 0.0 {
+            *stats = Moments {
+                shift: self.targets[sample],
+                ..self.empty()
+            };
+        }
+        let y = self.targets[sample] - stats.shift;
         stats.n += 1.0;
         stats.sum += y;
         stats.sum_sq += y * y;
     }
 
     fn remove(&self, stats: &mut Moments, sample: usize) {
-        let y = self.centred[sample];
+        let y = self.targets[sample] - stats.shift;
         stats.n -= 1.0;
         stats.sum -= y;
         stats.sum_sq -= y * y;
@@ -309,7 +313,7 @@ impl Criterion for VarianceCriterion<'_> {
     }
 
     fn push_value(&self, stats: &Moments, values: &mut Vec<f64>) {
-        values.push(self.offset + stats.sum / stats.n.max(1.0));
+        values.push(stats.shift + stats.sum / stats.n.max(1.0));
     }
 }
 
@@ -675,6 +679,9 @@ mod tests {
         assert_eq!(MaxFeatures::Log2.resolve(10).unwrap(), 4);
         assert_eq!(MaxFeatures::Log2.resolve(1).unwrap(), 1);
         assert_eq!(MaxFeatures::Fraction(0.25).resolve(10).unwrap(), 3);
+        // 0.07 × 100 is 7.000000000000001 in floating point; that must not round up to 8.
+        assert_eq!(MaxFeatures::Fraction(0.07).resolve(100).unwrap(), 7);
+        assert_eq!(MaxFeatures::Fraction(0.14).resolve(100).unwrap(), 14);
         assert_eq!(MaxFeatures::Count(2).resolve(10).unwrap(), 2);
         assert!(MaxFeatures::Count(11).resolve(10).is_err());
         assert!(MaxFeatures::Fraction(0.0).check().is_err());
@@ -718,7 +725,7 @@ mod tests {
         assert_eq!(gini.impurity(&gini.stats(&[0, 1])), 0.0);
 
         let y = [1.0, 3.0, 5.0, 7.0];
-        let var = VarianceCriterion::new(&y, &all);
+        let var = VarianceCriterion::new(&y);
         assert!((var.impurity(&var.stats(&all)) - 5.0).abs() < 1e-12);
         let mut value = Vec::new();
         var.push_value(&var.stats(&all), &mut value);

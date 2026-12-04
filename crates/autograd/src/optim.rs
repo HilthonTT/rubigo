@@ -155,7 +155,10 @@ struct Moments {
     beta1: f64,
     beta2: f64,
     eps: f64,
-    t: i32,
+    /// Number of updates each parameter has received. Kept per parameter, as in
+    /// PyTorch, so a parameter that had no gradient in early steps still gets the full
+    /// bias correction on its first update.
+    steps: Vec<i32>,
     m: Vec<Vec<f64>>,
     v: Vec<Vec<f64>>,
 }
@@ -166,7 +169,7 @@ impl Moments {
             beta1: 0.9,
             beta2: 0.999,
             eps: 1e-8,
-            t: 0,
+            steps: Vec::new(),
             m: Vec::new(),
             v: Vec::new(),
         }
@@ -177,11 +180,19 @@ impl Moments {
     fn step(&mut self, params: &[Tensor], learning_rate: f64, l2: f64, decoupled: f64) {
         state_for(&mut self.m, params);
         state_for(&mut self.v, params);
-        self.t = self.t.saturating_add(1);
-        let c1 = 1.0 - self.beta1.powi(self.t);
-        let c2 = 1.0 - self.beta2.powi(self.t);
-        for ((p, m), v) in params.iter().zip(&mut self.m).zip(&mut self.v) {
+        if self.steps.len() != params.len() {
+            self.steps = vec![0; params.len()];
+        }
+        for (((p, m), v), step) in params
+            .iter()
+            .zip(&mut self.m)
+            .zip(&mut self.v)
+            .zip(&mut self.steps)
+        {
             let Some(grad) = p.grad() else { continue };
+            *step = step.saturating_add(1);
+            let c1 = 1.0 - self.beta1.powi(*step);
+            let c2 = 1.0 - self.beta2.powi(*step);
             let mut theta = p.data_mut();
             for (((t, mut g), m), v) in theta
                 .iter_mut()

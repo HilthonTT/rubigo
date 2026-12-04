@@ -235,7 +235,7 @@ impl GaussianNb {
 
     /// Log class probabilities, computed stably with log-sum-exp.
     pub fn predict_log_proba(&self, records: &Matrix) -> Matrix {
-        log_normalize(self.joint_log_likelihood(records))
+        log_normalize(self.joint_log_likelihood(records), &self.class_log_prior)
     }
 
     pub fn n_classes(&self) -> usize {
@@ -274,7 +274,7 @@ impl GaussianNb {
 
 impl Predict<usize> for GaussianNb {
     fn predict(&self, records: &Matrix) -> Vec<usize> {
-        argmax_rows(&self.joint_log_likelihood(records))
+        argmax_rows(&self.joint_log_likelihood(records), &self.class_log_prior)
     }
 }
 
@@ -419,6 +419,21 @@ mod tests {
         let proba = model.predict_proba(&Matrix::from_rows(&[[3.0, 3.0], [9.0, 9.0]]));
         assert!(proba.is_finite());
         assert!((proba[(0, 0)] - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn absent_classes_stay_impossible_when_every_likelihood_vanishes() {
+        // Constant features leave only the floor epsilon as variance, so a record off the
+        // constant has likelihood 0 under every class. Class 0 has no records and must
+        // still be neither predicted nor given probability.
+        let data = Dataset::new(Matrix::filled(4, 2, 3.0), vec![1, 1, 2, 2]);
+        let model = GaussianNb::params().fit(&data).unwrap();
+        let far = Matrix::from_rows(&[[9.0, 9.0]]);
+        assert_eq!(model.predict(&far), vec![1]);
+        let proba = model.predict_proba(&far);
+        assert_eq!(proba[(0, 0)], 0.0);
+        assert!((proba[(0, 1)] - 0.5).abs() < 1e-12);
+        assert!((proba[(0, 2)] - 0.5).abs() < 1e-12);
     }
 
     #[test]

@@ -212,6 +212,8 @@ impl<T: Clone> Dataset<T> {
     /// Bootstrap sample: `n` records drawn with replacement.
     pub fn bootstrap(&self, n: usize, rng: &mut Rng) -> Self {
         let len = self.nsamples();
+        // Nothing to draw from: an empty dataset gives an empty sample, not a `% 0` panic.
+        let n = if len == 0 { 0 } else { n };
         let indices: Vec<usize> = (0..n).map(|_| rng.below(len)).collect();
         self.select(&indices)
     }
@@ -274,6 +276,13 @@ mod tests {
     fn toy() -> Dataset<usize> {
         let x = Matrix::from_fn(10, 2, |r, c| (r * 2 + c) as f64);
         Dataset::new(x, (0..10).map(|i| i % 2).collect())
+    }
+
+    #[test]
+    fn bootstrap_of_an_empty_dataset_is_empty() {
+        let empty = Dataset::new(Matrix::zeros(0, 2), Vec::<usize>::new());
+        let sample = empty.bootstrap(5, &mut Rng::new(1));
+        assert_eq!(sample.nsamples(), 0);
     }
 
     #[test]

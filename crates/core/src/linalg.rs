@@ -16,6 +16,10 @@ fn check_square(a: &Matrix, what: &str) -> Result<usize> {
 }
 
 /// Lower-triangular `L` with `a = L Lᵀ`, for a symmetric positive-definite `a`.
+///
+/// A pivot that is only rounding noise next to its diagonal entry (at most
+/// `n · ε · a_jj`) counts as zero, so a singular (e.g. rank-deficient Gram) matrix is
+/// reported as not positive definite instead of being factorised into garbage.
 pub fn cholesky(a: &Matrix) -> Result<Matrix> {
     let n = check_square(a, "cholesky")?;
     let mut l = Matrix::zeros(n, n);
@@ -24,7 +28,8 @@ pub fn cholesky(a: &Matrix) -> Result<Matrix> {
         for k in 0..j {
             d -= l[(j, k)] * l[(j, k)];
         }
-        if d <= 0.0 || !d.is_finite() {
+        let noise = n as f64 * f64::EPSILON * a[(j, j)].abs();
+        if d <= noise || !d.is_finite() {
             return Err(Error::linalg("matrix is not positive definite"));
         }
         let d = d.sqrt();
@@ -296,6 +301,20 @@ mod tests {
         let x = cholesky_solve(&l, &[1.0, 2.0, 3.0]);
         assert!(close(&a.matvec(&x), &[1.0, 2.0, 3.0]));
         assert!(cholesky(&Matrix::from_rows(&[[1.0, 2.0], [2.0, 1.0]])).is_err());
+    }
+
+    #[test]
+    fn cholesky_rejects_numerically_singular_matrices() {
+        // Rank one: x xᵀ with x = (√0.1, 3√0.1). In floating point the second pivot is
+        // rounding noise (~1e-16), not zero, and must not be accepted as positive.
+        let a = Matrix::from_rows(&[[0.1, 0.3], [0.3, 0.9]]);
+        assert!(cholesky(&a).is_err());
+        // Gram matrix of two exactly proportional centred columns.
+        let x = Matrix::from_rows(&[[-1.5, -4.5], [-0.5, -1.5], [0.5, 1.5], [1.5, 4.5]]);
+        assert!(cholesky(&x.gram()).is_err());
+        // A tiny but genuine pivot is still fine.
+        let ok = Matrix::from_rows(&[[1.0, 1.0], [1.0, 1.0 + 1e-8]]);
+        assert!(cholesky(&ok).is_ok());
     }
 
     #[test]

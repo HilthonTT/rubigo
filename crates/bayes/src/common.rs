@@ -75,15 +75,31 @@ pub(crate) fn log_priors(counts: &[usize], priors: Option<&[f64]>, fit_prior: bo
         .collect()
 }
 
+/// Whether each class can be predicted at all: its log prior is not `-∞`. Falls back to
+/// every class when none can.
+fn possible_classes(log_prior: &[f64]) -> Vec<bool> {
+    let possible: Vec<bool> = log_prior.iter().map(|&p| p > f64::NEG_INFINITY).collect();
+    if possible.contains(&true) {
+        possible
+    } else {
+        vec![true; log_prior.len()]
+    }
+}
+
 /// Normalises each row of joint log-likelihoods into log-probabilities with the
-/// log-sum-exp trick. A row where every class is impossible (`-∞`) becomes uniform.
-pub(crate) fn log_normalize(mut jll: Matrix) -> Matrix {
-    let cols = jll.cols();
+/// log-sum-exp trick. A row where every class is impossible (`-∞`, e.g. when the
+/// likelihoods underflow) becomes uniform over the classes whose prior (`log_prior`) is
+/// not `-∞`, so classes without training records keep probability 0.
+pub(crate) fn log_normalize(mut jll: Matrix, log_prior: &[f64]) -> Matrix {
+    let possible = possible_classes(log_prior);
+    let uniform = -(possible.iter().filter(|&&p| p).count() as f64).ln();
     for r in 0..jll.rows() {
         let row = jll.row_mut(r);
         let max = row.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         if max == f64::NEG_INFINITY {
-            row.fill(-(cols as f64).ln());
+            for (v, &p) in row.iter_mut().zip(&possible) {
+                *v = if p { uniform } else { f64::NEG_INFINITY };
+            }
             continue;
         }
         let log_sum = max + row.iter().map(|v| (v - max).exp()).sum::<f64>().ln();
@@ -94,14 +110,20 @@ pub(crate) fn log_normalize(mut jll: Matrix) -> Matrix {
     jll
 }
 
-/// The index of the largest value in each row; ties go to the lowest index.
-pub(crate) fn argmax_rows(scores: &Matrix) -> Vec<usize> {
+/// The index of the largest value in each row; ties go to the lowest index. A row where
+/// every value is `-∞` goes to the lowest class whose prior (`log_prior`) is not `-∞`,
+/// as in [`log_normalize`].
+pub(crate) fn argmax_rows(scores: &Matrix, log_prior: &[f64]) -> Vec<usize> {
+    let fallback = possible_classes(log_prior)
+        .iter()
+        .position(|&p| p)
+        .unwrap_or(0);
     scores
         .iter_rows()
         .map(|row| {
             row.iter()
                 .enumerate()
-                .fold((0, f64::NEG_INFINITY), |best, (c, &v)| {
+                .fold((fallback, f64::NEG_INFINITY), |best, (c, &v)| {
                     if v > best.1 { (c, v) } else { best }
                 })
                 .0
@@ -116,11 +138,20 @@ mod tests {
     #[test]
     fn normalisation_is_stable_and_sums_to_one() {
         let jll = Matrix::from_rows(&[[-1000.0, -1001.0], [0.0, f64::NEG_INFINITY]]);
-        let p = log_normalize(jll).map(f64::exp);
+        let p = log_normalize(jll, &[0.0; 2]).map(f64::exp);
         assert!((p[(0, 0)] - 1.0 / (1.0 + (-1.0f64).exp())).abs() < 1e-12);
         assert_eq!((p[(1, 0)], p[(1, 1)]), (1.0, 0.0));
-        let impossible = log_normalize(Matrix::filled(1, 4, f64::NEG_INFINITY));
+        let impossible = log_normalize(Matrix::filled(1, 4, f64::NEG_INFINITY), &[0.0; 4]);
         assert!((impossible[(0, 3)].exp() - 0.25).abs() < 1e-12);
+        // Uniform over the classes that have a prior only.
+        let prior = [f64::NEG_INFINITY, 0.0, f64::NEG_INFINITY, 0.0];
+        let impossible = log_normalize(Matrix::filled(1, 4, f64::NEG_INFINITY), &prior);
+        let p = impossible.map(f64::exp);
+        assert_eq!(p.row(0), &[0.0, 0.5, 0.0, 0.5]);
+        assert_eq!(argmax_rows(&impossible, &prior), vec![1]);
+        let none = [f64::NEG_INFINITY; 2];
+        let all = log_normalize(Matrix::filled(1, 2, f64::NEG_INFINITY), &none).map(f64::exp);
+        assert_eq!(all.row(0), &[0.5, 0.5]);
     }
 
     #[test]
@@ -138,6 +169,10 @@ mod tests {
     #[test]
     fn argmax_ties_go_low() {
         let m = Matrix::from_rows(&[[1.0, 3.0, 3.0], [f64::NEG_INFINITY; 3]]);
-        assert_eq!(argmax_rows(&m), vec![1, 0]);
+        assert_eq!(argmax_rows(&m, &[0.0; 3]), vec![1, 0]);
+        assert_eq!(
+            argmax_rows(&m, &[f64::NEG_INFINITY, f64::NEG_INFINITY, 0.0]),
+            vec![1, 2]
+        );
     }
 }

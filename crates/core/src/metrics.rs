@@ -339,7 +339,8 @@ pub fn silhouette_score(records: &crate::Matrix, labels: &[Option<usize>]) -> f6
             .filter(|&c| c != own && counts[c] > 0)
             .map(|c| sums[c] / counts[c] as f64)
             .fold(f64::INFINITY, f64::min);
-        if b.is_finite() {
+        // a = b = 0 (the record coincides with every other one) scores 0, not 0/0.
+        if b.is_finite() && a.max(b) > 0.0 {
             total += (b - a) / a.max(b);
         }
         counted += 1;
@@ -481,5 +482,13 @@ mod tests {
         let x = crate::Matrix::from_rows(&[[0.0], [0.1], [10.0], [10.1]]);
         let s = silhouette_score(&x, &[Some(0), Some(0), Some(1), Some(1)]);
         assert!(s > 0.95, "{s}");
+    }
+
+    #[test]
+    fn silhouette_of_coincident_points_is_zero_not_nan() {
+        // Every distance is 0, so a = b = 0 for every record: s(i) is 0, not 0/0.
+        let x = crate::Matrix::zeros(4, 2);
+        let s = silhouette_score(&x, &[Some(0), Some(0), Some(1), Some(1)]);
+        assert_eq!(s, 0.0);
     }
 }

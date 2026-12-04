@@ -165,7 +165,7 @@ impl BernoulliNb {
 
     /// Log class probabilities, computed stably with log-sum-exp.
     pub fn predict_log_proba(&self, records: &Matrix) -> Matrix {
-        log_normalize(self.joint_log_likelihood(records))
+        log_normalize(self.joint_log_likelihood(records), &self.class_log_prior)
     }
 
     pub fn n_classes(&self) -> usize {
@@ -204,7 +204,7 @@ impl BernoulliNb {
 
 impl Predict<usize> for BernoulliNb {
     fn predict(&self, records: &Matrix) -> Vec<usize> {
-        argmax_rows(&self.joint_log_likelihood(records))
+        argmax_rows(&self.joint_log_likelihood(records), &self.class_log_prior)
     }
 }
 

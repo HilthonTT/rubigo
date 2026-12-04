@@ -39,6 +39,7 @@ pub fn run(opts: &Options) -> AppResult {
         Task::Classification => {
             let data = csv.classification(target.as_deref())?.shuffle(&mut rng);
             let chosen = models::select(CLASSIFIERS, &spec)?;
+            models::check_folds(folds, data.nsamples())?;
             let names: Vec<String> = (0..data.n_classes()).map(|c| data.class_name(c)).collect();
             header(
                 path,
@@ -55,6 +56,7 @@ pub fn run(opts: &Options) -> AppResult {
         Task::Regression => {
             let data = csv.regression(target.as_deref())?.shuffle(&mut rng);
             let chosen = models::select(REGRESSORS, &spec)?;
+            models::check_folds(folds, data.nsamples())?;
             let name = data.target_names().first().cloned().unwrap_or_default();
             header(path, &data, &format!("target `{name}`"), folds);
             report(models::compare(&chosen, &data, folds, seed), "R²", false);
@@ -128,5 +130,23 @@ mod tests {
         assert_eq!(detect_task(&classes, None), Task::Classification);
         let values = Csv::parse("a,b\n1,0.5\n2,1.25\n", b',', true).unwrap();
         assert_eq!(detect_task(&values, None), Task::Regression);
+    }
+
+    #[test]
+    fn invalid_fold_counts_fail_the_command() {
+        let path = std::env::temp_dir().join(format!("cli-folds-{}.csv", std::process::id()));
+        std::fs::write(&path, "a,b,c\n1,2,0\n1.5,2.2,0\n5,6,1\n5.5,6.1,1\n").unwrap();
+        let run_with = |folds: &str| {
+            let args: Vec<String> = [path.to_str().unwrap(), "--model", "knn", "--folds", folds]
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+            run(&Options::parse(&args).unwrap())
+        };
+        let (one, too_many, ok) = (run_with("1"), run_with("5"), run_with("2"));
+        std::fs::remove_file(&path).unwrap();
+        assert!(one.unwrap_err().to_string().contains("--folds"));
+        assert!(too_many.is_err());
+        assert!(ok.is_ok());
     }
 }

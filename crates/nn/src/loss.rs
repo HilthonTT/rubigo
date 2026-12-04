@@ -111,8 +111,13 @@ pub fn softmax(logits: &[f32]) -> Vec<f32> {
 /// Cross-entropy loss of `softmax(logits)` against the class `target`, together with its
 /// gradient with respect to the logits (which conveniently is `probabilities − one_hot`).
 pub fn softmax_cross_entropy(logits: &[f32], target: usize) -> (f32, Vec<f32>) {
-    let mut grad = softmax(logits);
-    let loss = -grad[target].max(1e-12).ln();
+    // −ln p[target] = ln Σ e^(z − max) − (z[target] − max): the log-sum-exp form stays exact
+    // even when p[target] underflows, unlike taking the log of a clamped probability.
+    let max = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    let mut grad: Vec<f32> = logits.iter().map(|&z| (z - max).exp()).collect();
+    let sum: f32 = grad.iter().sum();
+    let loss = sum.ln() - (logits[target] - max);
+    grad.iter_mut().for_each(|g| *g /= sum);
     grad[target] -= 1.0;
     (loss, grad)
 }
@@ -171,6 +176,16 @@ mod tests {
         let (loss, grad) = softmax_cross_entropy(&[0.0, 0.0], 0);
         assert!((loss - std::f32::consts::LN_2).abs() < 1e-6);
         assert!((grad[0] + 0.5).abs() < 1e-6 && (grad[1] - 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn cross_entropy_is_exact_for_confidently_wrong_logits() {
+        // −ln softmax(z)[0] = ln(1 + e³⁰) ≈ 30; clamping p at 1e-12 used to cap it at 27.6.
+        let (loss, grad) = softmax_cross_entropy(&[0.0, 30.0], 0);
+        assert!((loss - 30.0).abs() < 1e-4, "loss {loss}");
+        assert!((grad[0] + 1.0).abs() < 1e-6 && (grad[1] - 1.0).abs() < 1e-6);
+        let (loss, _) = softmax_cross_entropy(&[-50.0, 50.0, 0.0], 0);
+        assert!((loss - 100.0).abs() < 1e-3, "loss {loss}");
     }
 
     #[test]

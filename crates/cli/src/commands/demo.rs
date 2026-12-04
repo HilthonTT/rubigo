@@ -3,7 +3,7 @@
 use rubigo::datasets;
 
 use super::AppResult;
-use super::models::{self, CLASSIFIERS, REGRESSORS};
+use super::models;
 use crate::args::Options;
 
 pub fn run(opts: &Options) -> AppResult {
@@ -12,11 +12,8 @@ pub fn run(opts: &Options) -> AppResult {
     let seed: u64 = opts.get("seed", 42)?;
     let n: usize = opts.get("samples", 400)?;
     let spec = opts.string("model", "all");
-    let classifiers = models::select(CLASSIFIERS, &spec).unwrap_or_default();
-    let regressors = models::select(REGRESSORS, &spec).unwrap_or_default();
-    if classifiers.is_empty() && regressors.is_empty() {
-        return Err(format!("unknown model `{spec}` (run `rubigo models`)").into());
-    }
+    let (classifiers, regressors) = models::select_both(&spec)?;
+    models::check_folds(folds, n)?;
     let started = std::time::Instant::now();
 
     let classification = [
@@ -78,4 +75,34 @@ pub fn run(opts: &Options) -> AppResult {
         started.elapsed().as_secs_f64()
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run_with(args: &[&str]) -> AppResult {
+        let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+        run(&Options::parse(&args).unwrap())
+    }
+
+    #[test]
+    fn a_model_list_may_mix_classifiers_and_regressors() {
+        run_with(&[
+            "--model",
+            "nearest-centroid,linear",
+            "--samples",
+            "40",
+            "--folds",
+            "2",
+        ])
+        .unwrap();
+        assert!(run_with(&["--model", "linear,nope", "--samples", "40"]).is_err());
+    }
+
+    #[test]
+    fn invalid_fold_counts_fail_the_command() {
+        assert!(run_with(&["--model", "linear", "--samples", "40", "--folds", "1"]).is_err());
+        assert!(run_with(&["--model", "linear", "--samples", "0"]).is_err());
+    }
 }
