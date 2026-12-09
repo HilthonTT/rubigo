@@ -8,8 +8,9 @@ use rubigo::svm::Svc;
 let data = make_moons(500, 0.2, 42);
 let (train, test) = data.train_test_split(0.25, &mut Rng::new(1));
 
-// Scale the features, then fit a kernel SVM; the scaler only ever sees the training data.
-let model = Pipeline::new(StandardScaler::params(), Svc::params().c(10.0)).fit(&train)?;
+// Scale, then fit a kernel SVM: the scaler only ever sees the training data.
+let model = Pipeline::new(StandardScaler::params(), Svc::params().c(10.0))
+    .fit(&train)?;
 let predicted = model.predict(test.records());
 println!("accuracy: {:.1}%", accuracy(test.targets(), &predicted) * 100.0);
 ```

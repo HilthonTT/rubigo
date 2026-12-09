@@ -39,11 +39,43 @@ body {
   color: var(--color-ink);
 }
 
+/* ---- Scrollbars ---------------------------------------------------------------------- */
+
+/* Thin, theme-coloured scrollbars instead of the grey platform ones. */
+html {
+  scrollbar-color: #c9b9a1 var(--color-paper);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #c9b9a1 transparent;
+}
+
+/* Code blocks scroll on a dark track. */
+pre,
+.code-scroll {
+  scrollbar-color: #5a4f45 transparent;
+}
+
+/* The docs sidebar shows its scrollbar only while hovered. */
+.scroll-subtle {
+  scrollbar-color: transparent transparent;
+  scrollbar-gutter: stable;
+}
+.scroll-subtle:hover {
+  scrollbar-color: #c9b9a1 transparent;
+}
+
 /* A faded dot grid behind the hero. */
 .bg-dots {
   background-image: radial-gradient(var(--color-line) 1.2px, transparent 1.2px);
   background-size: 22px 22px;
   mask-image: linear-gradient(to bottom, black 30%, transparent 100%);
+}
+
+/* Darker dots on the sand disc behind the hero logo. */
+.bg-dots-dark {
+  background-image: radial-gradient(#d6c7b0 1.4px, transparent 1.4px);
+  background-size: 18px 18px;
 }
 
 /* ---- Documentation prose ------------------------------------------------------------- */

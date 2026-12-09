@@ -1,5 +1,7 @@
 ```rust
-use rubigo::autograd::{Tensor, loss, nn::{Linear, Module, Relu, Sequential}, optim::{Adam, Optimizer}};
+use rubigo::autograd::nn::{Linear, Module, Relu, Sequential};
+use rubigo::autograd::optim::{Adam, Optimizer};
+use rubigo::autograd::{Tensor, loss};
 
 let mut rng = Rng::new(0);
 let net = Sequential::new()
