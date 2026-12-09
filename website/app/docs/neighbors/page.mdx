@@ -1,0 +1,76 @@
+export const metadata = { title: "Nearest neighbours" };
+
+# Nearest neighbours
+
+`rubigo::neighbors` (crate `rubigo-neighbors`): models that predict from the training records
+closest to the query.
+
+| Type | |
+|------|---|
+| `KNeighborsClassifier` | majority (or distance-weighted) vote of the `k` nearest records |
+| `KNeighborsRegressor` | mean (or distance-weighted mean) of their targets |
+| `NearestCentroid` | the class whose mean is closest |
+| `KdTree`, `BruteForce` | the search structures, behind the `NearestNeighbors` trait |
+
+## k-nearest neighbours
+
+```rust
+use rubigo::prelude::*;
+use rubigo::neighbors::{KNeighborsClassifier, Weights};
+
+let knn = KNeighborsClassifier::params()
+    .k(7)
+    .weights(Weights::Distance)
+    .distance(Distance::Manhattan)
+    .fit(&train)?;
+let labels = knn.predict(test.records());
+let proba = knn.predict_proba(test.records());
+
+// The 7 nearest training rows of each query, as (row, distance) pairs sorted by distance.
+let neighbours = knn.kneighbors(test.records());
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `k` | 5 | neighbours consulted |
+| `weights` | `Uniform` | `Weights::Distance` gives closer neighbours more say |
+| `distance` | `Euclidean` | any `Distance` (below) |
+| `algorithm` | `Auto` | `KdTree`, `BruteForce`, or `Auto` to choose |
+| `leaf_size` | 16 | points per k-d tree leaf |
+
+Fitting stores the training data and builds the search structure; the work happens at
+prediction. Distances depend on the scale of each feature, so standardise them first
+(see [pipelines](/docs/pipelines/)).
+
+## Distances
+
+`rubigo::Distance` is shared with DBSCAN and the nearest centroid:
+
+| Variant | |
+|---------|---|
+| `Euclidean` | straight-line distance (default) |
+| `SquaredEuclidean` | the same ranking, without the square root |
+| `Manhattan` | sum of absolute differences |
+| `Chebyshev` | largest absolute difference |
+| `Minkowski(p)` | the general p-norm |
+| `Cosine` | one minus the cosine similarity |
+
+## The k-d tree
+
+The k-d tree splits the points at the median of their widest dimension, recursively, and
+prunes whole branches whose splitting plane is farther than the current k-th best distance.
+For low-dimensional data that is much faster than comparing with every point. The pruning is
+only valid for true metrics on coordinates, so `Auto` falls back to brute force for `Cosine`.
+
+## Nearest centroid
+
+```rust
+use rubigo::neighbors::NearestCentroid;
+
+let model = NearestCentroid::params().fit(&train)?;
+println!("{:?}", model.centroids());
+```
+
+One mean per class, and every query goes to the closest one: tiny, fast, and a good baseline.
+
+Example: `cargo run --release -p rubigo-neighbors --example knn`.

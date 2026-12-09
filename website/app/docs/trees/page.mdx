@@ -1,0 +1,107 @@
+export const metadata = { title: "Trees & ensembles" };
+
+# Trees & ensembles
+
+`rubigo::trees` (crate `rubigo-trees`): CART decision trees and two ensembles built on them.
+
+| Model | Task |
+|-------|------|
+| `DecisionTreeClassifier`, `DecisionTreeRegressor` | one CART tree |
+| `RandomForestClassifier`, `RandomForestRegressor` | many de-correlated trees, averaged |
+| `GradientBoostingClassifier`, `GradientBoostingRegressor` | shallow trees fitted one after another to the remaining error |
+
+All six classifiers and regressors implement `Fit` and `Predict`; the classifiers also
+implement `PredictProba`.
+
+## Decision trees
+
+```rust
+use rubigo::trees::{DecisionTreeClassifier, SplitCriterion};
+
+let tree = DecisionTreeClassifier::params()
+    .criterion(SplitCriterion::Entropy)
+    .max_depth(Some(4))
+    .min_samples_leaf(5)
+    .fit(&train)?;
+
+println!("depth {}, {} leaves", tree.depth(), tree.n_leaves());
+println!("{}", tree.render(&train.feature_names(), train.target_names()));
+println!("importances {:?}", tree.feature_importances());
+```
+
+`render` prints the tree as indented text, one line per split and leaf.
+
+| Setter | Default | |
+|--------|---------|---|
+| `criterion` | `Gini` | classifier only: `SplitCriterion::Gini` or `Entropy`; regressors use variance |
+| `max_depth` | `None` | `Some(d)` limits the depth |
+| `min_samples_split` | 2 | a node needs this many rows to be split |
+| `min_samples_leaf` | 1 | every leaf keeps at least this many rows |
+| `min_impurity_decrease` | 0 | a split must reduce the impurity by this much |
+| `max_features` | `All` | features tried per split: `MaxFeatures::All`, `Sqrt` or `Log2` |
+| `seed` | 0 | for the feature subsampling |
+
+**How it works.** Every node sorts each candidate feature once and sweeps the thresholds with
+running statistics (class counts or moments), so finding a split costs O(n log n) per feature.
+
+## Random forests
+
+A forest trains each tree on a bootstrap sample of the rows, trying a random subset of the
+features at every split, and averages their votes.
+
+```rust
+use rubigo::trees::{MaxFeatures, RandomForestClassifier};
+
+let forest = RandomForestClassifier::params()
+    .n_trees(200)
+    .max_features(MaxFeatures::Sqrt)
+    .seed(7)
+    .fit(&train)?;
+println!("out-of-bag accuracy: {:?}", forest.oob_score());
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `n_trees` | 100 | |
+| `bootstrap` | `true` | sample the rows with replacement for each tree |
+| `threads` | `None` (all cores) | trees are trained in parallel |
+| `seed` | 0 | |
+| tree setters | | `criterion`, `max_depth`, `min_samples_split`, `min_samples_leaf`, `min_impurity_decrease`, `max_features` (default `Sqrt` for classification, `All` for regression) |
+
+The **out-of-bag score** evaluates each row only with the trees that did not see it during
+training: a free estimate of the test accuracy (or R²) without a validation split.
+
+Every tree gets its own generator derived from the seed in a fixed order, so the forest is
+**identical for any thread count**.
+
+## Gradient boosting
+
+Boosting fits shallow regression trees one after another, each to the gradient of the loss of
+the ensemble so far, and sets the leaf values with a Newton step. Classification uses the
+log-loss (one tree per class and stage for more than two classes).
+
+```rust
+use rubigo::trees::GradientBoostingRegressor;
+
+let model = GradientBoostingRegressor::params()
+    .n_estimators(300)
+    .learning_rate(0.05)
+    .max_depth(3)
+    .subsample(0.8)
+    .seed(1)
+    .fit(&train)?;
+println!("final training loss {:?}", model.train_loss().last());
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `n_estimators` | 100 | boosting stages |
+| `learning_rate` | 0.1 | shrinks each tree's contribution; lower needs more stages but generalises better |
+| `max_depth` | 3 | depth of every tree |
+| `subsample` | 1.0 | below 1, each stage sees a random share of the rows (stochastic boosting) |
+| `min_samples_leaf` | 1 | |
+| `seed` | 0 | |
+
+`train_loss()` holds the training loss after every stage, to plot the learning curve.
+
+Example: `cargo run --release -p rubigo-trees --example compare_trees`.

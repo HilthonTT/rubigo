@@ -1,0 +1,7 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+# Copied from ../assets by scripts/copy-assets.mjs before every build
+public/media/

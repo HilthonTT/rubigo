@@ -1,0 +1,148 @@
+export const metadata = { title: "Autograd" };
+
+# Autograd
+
+`rubigo::autograd` (crate `rubigo-autograd`) is a define-by-run automatic differentiation
+engine, in the spirit of PyTorch's autograd: n-dimensional `f64` tensors record a graph as you
+compute, and `backward()` fills in the gradient of every parameter.
+
+Use it for experiments and new architectures. For fast convolutional networks, see the
+[CNN layers](/docs/nn/).
+
+## Tensors
+
+```rust
+use rubigo::autograd::{Tensor, loss::mse};
+
+// Three records with two features, and the targets of y = 2·x₀ − x₁ + 0.5.
+let x = Tensor::new(vec![1.0, 2.0, 0.0, 1.0, 3.0, -1.0], &[3, 2]);
+let target = Tensor::new(vec![0.5, -0.5, 7.5], &[3, 1]);
+
+// Parameters are leaves that require gradients.
+let w = Tensor::param(vec![0.1, 0.1], &[2, 1]);
+let b = Tensor::param(vec![0.0], &[1]);
+
+let y = &x.matmul(&w) + &b;   // [3, 2]·[2, 1] + [1] (broadcast) → [3, 1]
+let loss = mse(&y, &target);
+loss.backward();
+
+println!("loss  = {:.4}", loss.item());
+println!("∂L/∂w = {:?}", w.grad().unwrap());
+println!("∂L/∂b = {:?}", b.grad().unwrap());
+```
+
+| Kind | Operations |
+|------|------------|
+| construction | `new`, `param`, `scalar`, `vector`, `zeros`, `ones`, `full`, `randn`, `rand_uniform`, `from_matrix` |
+| arithmetic (with NumPy broadcasting, also via `+ - * /`) | `add`, `sub`, `mul`, `div`, `neg`, `add_scalar`, `mul_scalar`, `powf` |
+| elementwise | `exp`, `ln`, `sqrt`, `abs`, `relu`, `leaky_relu`, `sigmoid`, `tanh`, `gelu` |
+| linear algebra and shape | `matmul`, `transpose`, `permute`, `reshape`, `broadcast_to` |
+| reductions | `sum`, `mean`, `sum_axis`, `mean_axis`, `max_axis` |
+| probabilities | `softmax`, `log_softmax` |
+| reading | `item`, `to_vec`, `to_matrix`, `shape`, `data`, `grad` |
+
+Broadcast gradients are summed back to the input's shape, so a bias of shape `[1]` gets one
+gradient even when it was added to every row.
+
+### Without a graph
+
+`no_grad` computes without recording, for inference and for updating parameters by hand:
+
+```rust
+use rubigo::autograd::no_grad;
+
+no_grad(|| {
+    let g = w.grad().unwrap();
+    w.data_mut().iter_mut().zip(g).for_each(|(v, g)| *v -= 0.05 * g);
+});
+```
+
+## Modules
+
+`rubigo::autograd::nn` has building blocks that implement the `Module` trait
+(`forward`, `parameters`, `zero_grad`, `num_parameters`, `set_training`):
+
+| Module | |
+|--------|---|
+| `Linear::new(inputs, outputs, &mut rng)` | a fully connected layer; `with_init` chooses `Init::KaimingNormal` (default) or `Init::XavierUniform` |
+| `Sequential` | chains modules: `Sequential::new().add(…).add(…)` |
+| `Relu`, `Tanh`, `Sigmoid`, `Gelu` | activations |
+| `Dropout::new(p, seed)` | active in training mode only |
+| `LayerNorm::new(features)` | normalises each row, with a learned scale and shift |
+
+## Losses and optimizers
+
+`rubigo::autograd::loss` has `cross_entropy(logits, &targets)` (from raw scores, with
+log-sum-exp), `mse` and `binary_cross_entropy_with_logits`.
+
+`rubigo::autograd::optim` has `Sgd` (with `.momentum(m)`, `.nesterov(true)` and
+`.weight_decay(w)`), `Adam` and `AdamW` (with `.betas(b1, b2)`, `.eps(e)` and
+`.weight_decay(w)`), and `clip_grad_norm(&params, max_norm)`. They all implement `Optimizer`:
+`zero_grad`, `step`, `learning_rate`, `set_learning_rate`.
+
+```rust
+use rubigo::autograd::loss::cross_entropy;
+use rubigo::autograd::nn::{Linear, Module, Relu, Sequential};
+use rubigo::autograd::optim::{Adam, Optimizer};
+use rubigo::autograd::{Tensor, no_grad};
+
+let mut rng = Rng::new(0);
+let model = Sequential::new()
+    .add(Linear::new(2, 32, &mut rng))
+    .add(Relu)
+    .add(Linear::new(32, 2, &mut rng));
+let mut optimizer = Adam::new(model.parameters(), 0.01);
+
+let mut order: Vec<usize> = (0..train.nsamples()).collect();
+for epoch in 1..=100 {
+    rng.shuffle(&mut order);
+    for batch in order.chunks(32) {
+        let x = Tensor::from_matrix(&train.records().select_rows(batch));
+        let y: Vec<usize> = batch.iter().map(|&i| train.targets()[i]).collect();
+        let loss = cross_entropy(&model.forward(&x), &y);
+        optimizer.zero_grad();
+        loss.backward();
+        optimizer.step();
+    }
+}
+
+let logits = no_grad(|| model.forward(&Tensor::from_matrix(test.records())));
+```
+
+## Ready-made MLPs
+
+`MlpClassifier` and `MlpRegressor` wrap that loop behind `Fit` and `Predict`, so they work with
+pipelines and cross-validation like every other model:
+
+```rust
+use rubigo::autograd::MlpClassifier;
+
+let classifier = MlpClassifier::params()
+    .hidden(&[32, 32])
+    .learning_rate(0.01)
+    .epochs(200)
+    .seed(0)
+    .fit(&train)?;
+let proba = classifier.predict_proba(test.records());
+println!("stopped after {} epochs", classifier.loss_curve().len());
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `hidden` | `[100]` | hidden layer sizes |
+| `activation` | `Relu` | `Tanh`, `Sigmoid` or `Gelu`; the weights use the matching initialisation |
+| `learning_rate` | 1e-3 | Adam |
+| `epochs` | 200 | the most passes over the data |
+| `batch_size` | 32 | |
+| `alpha` | 1e-4 | L2 penalty |
+| `tol`, `n_iter_no_change` | 1e-4, 10 | stop once the loss has not improved by `tol` for this many epochs |
+| `seed` | 0 | |
+
+## Checking gradients
+
+`gradcheck(f, &inputs, eps)` compares the analytic gradients of `f` with central finite
+differences and returns the largest difference. Every operation in the crate is tested this
+way.
+
+Examples: `cargo run -p rubigo-autograd --example tensor_basics` and
+`cargo run --release -p rubigo-autograd --example moons`.

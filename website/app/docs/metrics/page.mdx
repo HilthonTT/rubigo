@@ -1,0 +1,77 @@
+export const metadata = { title: "Metrics" };
+
+# Metrics
+
+Everything is in `rubigo::metrics`.
+
+## Classification
+
+| Function | |
+|----------|---|
+| `accuracy(actual, predicted)` | the fraction of correct labels |
+| `log_loss(actual, probabilities)` | cross-entropy of the predicted class probabilities (a rows × classes `Matrix`, as from `predict_proba`) |
+| `roc_auc(actual, scores)` | area under the ROC curve for a binary problem, from a score per row (higher means class 1) |
+
+```rust
+use rubigo::metrics::{accuracy, log_loss, roc_auc};
+
+let predicted = model.predict(test.records());
+let proba = model.predict_proba(test.records());
+println!("accuracy {:.3}", accuracy(test.targets(), &predicted));
+println!("log loss {:.3}", log_loss(test.targets(), &proba));
+
+let positive: Vec<f64> = proba.iter_rows().map(|row| row[1]).collect();
+println!("ROC AUC  {:.3}", roc_auc(test.targets(), &positive));
+```
+
+### Confusion matrix
+
+`ConfusionMatrix` counts actual × predicted classes and derives the per-class and averaged
+scores:
+
+```rust
+use rubigo::metrics::ConfusionMatrix;
+
+let cm = ConfusionMatrix::from_predictions(test.targets(), &predicted);
+for class in 0..cm.classes() {
+    println!(
+        "class {class}: precision {:.3}, recall {:.3}, F1 {:.3}",
+        cm.precision(class), cm.recall(class), cm.f1_score(class)
+    );
+}
+println!("macro F1 {:.3}, MCC {:.3}", cm.macro_f1(), cm.mcc());
+println!("{}", cm.render(test.target_names()));
+```
+
+| Method | |
+|--------|---|
+| `accuracy()` | as above |
+| `precision(c)`, `recall(c)`, `f1_score(c)` | for one class |
+| `macro_precision()`, `macro_recall()`, `macro_f1()` | unweighted means over the classes |
+| `mcc()` | Matthews correlation coefficient, robust to unbalanced classes |
+| `render(&labels)` | a printable table |
+| `record(actual, predicted)`, `merge(&other)` | build one up incrementally |
+
+## Regression
+
+| Function | |
+|----------|---|
+| `mean_squared_error(actual, predicted)` | |
+| `root_mean_squared_error(actual, predicted)` | in the units of the target |
+| `mean_absolute_error(actual, predicted)` | less sensitive to outliers |
+| `r2_score(actual, predicted)` | coefficient of determination: 1 is perfect, 0 is no better than predicting the mean |
+
+## Clustering
+
+| Function | |
+|----------|---|
+| `silhouette_score(records, labels)` | how well separated the clusters are, from −1 to 1, with no ground truth needed. Labels are `Option<usize>`; `None` (DBSCAN noise) rows are left out |
+| `adjusted_rand_index(a, b)` | agreement between two labelings, corrected for chance: 1 is identical, about 0 is random |
+
+```rust
+use rubigo::metrics::{adjusted_rand_index, silhouette_score};
+
+let labels: Vec<Option<usize>> = kmeans.labels().iter().copied().map(Some).collect();
+println!("silhouette {:.3}", silhouette_score(data.records(), &labels));
+println!("ARI        {:.3}", adjusted_rand_index(kmeans.labels(), data.targets()));
+```

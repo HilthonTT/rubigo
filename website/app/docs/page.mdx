@@ -1,0 +1,59 @@
+export const metadata = { title: "Introduction" };
+
+# Introduction
+
+Rubigo is a machine-learning framework written from scratch in **pure Rust**, with **zero
+dependencies**. It has classic algorithms in the spirit of scikit-learn, from linear models to
+gradient boosting and Gaussian mixtures, and neural networks: a define-by-run autograd engine
+and a convolutional-network library that powers a pre-trained animal classifier.
+
+*Rubigo* is Latin for rust. Everything, from the linear algebra to the JPEG decoder, is built on
+the Rust standard library alone, and the workspace forbids `unsafe` code.
+
+## Why Rubigo?
+
+- **Nothing is hidden.** Every solver, decoder and gradient is plain, readable Rust. When you
+  want to know how a lasso stops or how a convolution is computed, the answer is a few hundred
+  lines away, not inside a C++ or Fortran library.
+- **One pattern for everything.** Configure the hyperparameters, `fit`, then `predict` or
+  `transform`. Hyperparameters are checked before any work is done.
+- **Reproducible.** Every randomised algorithm takes a seed, and parallel algorithms give the
+  same answer whatever the number of threads.
+- **Comparable.** Defaults follow scikit-learn where it has an equivalent, and the tests check
+  the results against scikit-learn and SciPy.
+
+## What's inside
+
+| Crate | Algorithms |
+|-------|------------|
+| `rubigo-core` | `Matrix` and linear algebra (Cholesky, LU, QR least squares, symmetric eigendecomposition), `Dataset`, the `Fit` / `Predict` / `Transformer` traits, `Pipeline`, metrics, cross-validation, grid search, CSV loading, synthetic datasets |
+| [`rubigo-linear`](/docs/linear/) | ordinary least squares, ridge, lasso, elastic net, multinomial logistic regression |
+| [`rubigo-trees`](/docs/trees/) | CART decision trees, random forests, gradient boosting |
+| [`rubigo-bayes`](/docs/bayes/) | Gaussian, multinomial and Bernoulli naive Bayes |
+| [`rubigo-neighbors`](/docs/neighbors/) | k-d tree, k-nearest neighbours, nearest centroid |
+| [`rubigo-svm`](/docs/svm/) | kernel SVM classifier, ε-SVR, linear SVM |
+| [`rubigo-clustering`](/docs/clustering/) | k-means, DBSCAN, Gaussian mixtures, agglomerative clustering |
+| [`rubigo-reduction`](/docs/reduction/) | PCA, Gaussian and sparse random projections |
+| [`rubigo-preprocessing`](/docs/preprocessing/) | scalers, normaliser, one-hot encoder, polynomial features, imputer, label encoder |
+| [`rubigo-autograd`](/docs/autograd/) | tensors with reverse-mode autodiff, modules, optimizers, MLPs |
+| [`rubigo-nn`](/docs/nn/) | CNN layers, losses, optimizers, learning-rate schedules, multi-threaded training |
+| [`rubigo-vision`](/docs/vision/) | image codecs, CIFAR-10/100, a pre-trained animal classifier |
+| `rubigo` | all of the above in one crate, each family behind a Cargo feature |
+
+The [`rubigo` command](/docs/cli/) puts the framework to work without writing any code: rank
+every model on a CSV file, cluster it, or classify a photo.
+
+## Where next?
+
+- New here? [Install Rubigo](/docs/installation/), then follow the [quick start](/docs/quick-start/).
+- Want the big picture? Read about [the params → fit → model pattern](/docs/fit-predict/) and
+  the [architecture](/docs/architecture/).
+- Have a CSV file? Jump to [the command line](/docs/cli/).
+- Have a photo of an animal? Try the [vision classifier](/docs/vision/).
+
+## Acknowledgements
+
+The API design follows [linfa](https://github.com/rust-ml/linfa) and
+[scikit-learn](https://scikit-learn.org); the from-scratch spirit and the autograd tensors were
+inspired by [C-ML](https://github.com/jaywyawhare/C-ML). The vision crate started out as
+Pawnet, inspired by [m-jovanovic/digit-recognizer](https://github.com/m-jovanovic/digit-recognizer).

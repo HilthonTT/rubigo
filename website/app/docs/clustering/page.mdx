@@ -1,0 +1,120 @@
+export const metadata = { title: "Clustering" };
+
+# Clustering
+
+`rubigo::clustering` (crate `rubigo-clustering`): four ways to group unlabelled records.
+
+| Model | Finds | Needs |
+|-------|-------|-------|
+| `KMeans` | round clusters of similar size | the number of clusters |
+| `GaussianMixture` | elliptical clusters, with soft membership | the number of components |
+| `Dbscan` | clusters of any shape, and noise | a neighbourhood radius and density |
+| `AgglomerativeClustering` | a hierarchy of merges | the number of clusters, or a distance threshold |
+
+Unsupervised models implement `Fit<T>` for every `T`, so they accept `Dataset<()>` as well as a
+labelled dataset (whose labels they ignore).
+
+## k-means
+
+```rust
+use rubigo::clustering::KMeans;
+
+let kmeans = KMeans::params().n_clusters(4).seed(42).fit(&data)?;
+println!("inertia {:.2} after {} iterations", kmeans.inertia(), kmeans.n_iter());
+let clusters = kmeans.predict(new_points);  // nearest centroid
+let distances = kmeans.transform(new_points); // distance to every centroid
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `n_clusters` | 8 | |
+| `init` | `KMeansPlusPlus` | or `KMeansInit::Random` |
+| `n_init` | 10 | restarts; the one with the lowest inertia wins |
+| `max_iter` | 300 | |
+| `tol` | 1e-4 | |
+| `seed` | 0 | |
+
+## Gaussian mixtures
+
+A mixture models the data as a weighted sum of Gaussians and fits it with
+expectation–maximisation (in log space, with Cholesky factors of the covariances).
+
+```rust
+use rubigo::clustering::{CovarianceType, GaussianMixture};
+
+let gmm = GaussianMixture::params()
+    .n_components(3)
+    .covariance(CovarianceType::Diagonal)
+    .n_init(3)
+    .seed(42)
+    .fit(&data)?;
+let membership = gmm.predict_proba(data.records()); // soft assignments
+println!("BIC {:.1}, converged: {}", gmm.bic(data.records()), gmm.converged());
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `n_components` | 1 | |
+| `covariance` | `Full` | `Diagonal` or `Spherical` have fewer parameters and need less data |
+| `n_init` | 1 | restarts; the best likelihood wins |
+| `max_iter` | 100 | EM iterations |
+| `tol` | 1e-3 | |
+| `reg_covar` | 1e-6 | added to the covariance diagonals, so they stay invertible |
+| `seed` | 0 | |
+
+To choose the number of components, fit several and keep the lowest `bic` (or `aic`).
+`score_samples` gives the log-likelihood of every record, useful for outlier detection.
+
+## DBSCAN
+
+DBSCAN grows clusters from **core points**, records with at least `min_points` neighbours
+within `eps`. Records reachable from no core point are **noise**.
+
+```rust
+use rubigo::clustering::Dbscan;
+
+let dbscan = Dbscan::params().eps(0.3).min_points(5).fit(&data)?;
+println!("{} clusters, {} noise records", dbscan.n_clusters(), dbscan.n_noise());
+let labels: &[Option<usize>] = dbscan.labels(); // None = noise
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `eps` | 0.5 | neighbourhood radius |
+| `min_points` | 5 | neighbours (including itself) a core point needs |
+| `distance` | `Euclidean` | any `Distance` |
+
+`predict` assigns a new record to the cluster of the nearest core sample within `eps`, or
+`None`.
+
+## Agglomerative clustering
+
+Starts with every record in its own cluster and repeatedly merges the closest two. It uses the
+nearest-neighbour chain algorithm with Lance–Williams updates.
+
+```rust
+use rubigo::clustering::{AgglomerativeClustering, Linkage};
+
+let tree = AgglomerativeClustering::params()
+    .n_clusters(3)
+    .linkage(Linkage::Average)
+    .fit(&data)?;
+println!("{:?}", tree.labels());
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `n_clusters` | 2 | where to cut the merge tree |
+| `distance_threshold` | none | cut where the merge distance reaches it instead; takes precedence |
+| `linkage` | `Ward` | `Single`, `Complete` or `Average` |
+
+`children()` and `distances()` describe every merge, like a SciPy linkage matrix, so you can
+draw a dendrogram. Ward distances match SciPy's.
+
+## Choosing and checking
+
+Score clusterings with [`silhouette_score`](/docs/metrics/#clustering) (no ground truth
+needed) or, when you have labels, `adjusted_rand_index`. The
+[`rubigo cluster`](/docs/cli/#cluster) command runs all four on a CSV file.
+
+Example: `cargo run --release -p rubigo-clustering --example compare_clusterers`.

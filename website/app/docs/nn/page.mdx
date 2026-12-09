@@ -1,0 +1,90 @@
+export const metadata = { title: "CNN layers" };
+
+# CNN layers
+
+`rubigo::nn` (crate `rubigo-nn`) is a layer library with hand-written, gradient-checked
+back-propagation, tuned for convolutional networks: im2col convolutions, batch normalisation
+across threads, residual blocks and multi-threaded training. It works in `f32`.
+[`rubigo-vision`](/docs/vision/) is built on it.
+
+| | `rubigo-autograd` | `rubigo-nn` |
+|-|-------------------|-------------|
+| Style | define-by-run tensors | a sequential stack of layers |
+| Gradients | automatic | hand-written per layer, checked numerically |
+| Precision | `f64` | `f32` |
+| Best for | experiments, new architectures | image models, speed |
+
+## A network
+
+A `Network` is a sequence of layers plus the class names:
+
+```rust
+use rubigo::nn::{Activation, ActivationFn, Adam, Dense, Dropout, Loss, Network, Rng};
+
+let mut rng = Rng::new(1);
+let mut net = Network::new(vec!["false".into(), "true".into()]);
+net.push(Dense::new(2, 8, &mut rng))
+    .push(Activation::new(ActivationFn::Tanh, 8))
+    .push(Dropout::new(8, 0.1))
+    .push(Dense::new(8, 2, &mut rng));
+
+let mut optimizer = Adam::new(0.05);
+for _ in 0..300 {
+    let mut grads = net.zero_grads();
+    for (input, label) in &samples {
+        net.accumulate_gradients(input, *label, Loss::CrossEntropy, &mut rng, &mut grads);
+    }
+    net.apply_gradients(&mut optimizer, &grads);
+}
+
+let probabilities = net.predict(&[1.0, 0.0]);
+println!("{}", net.summary());
+```
+
+`Network::save(path)` and `Network::load(path)` read and write the self-contained
+[model file format](/docs/model-format/).
+
+## Layers
+
+| Layer | Constructor |
+|-------|-------------|
+| `Dense` | `Dense::new(inputs, outputs, &mut rng)` |
+| `Conv2d` | `Conv2d::new(in_channels, height, width, out_channels, kernel, padding, &mut rng)` |
+| `MaxPool2d`, `AvgPool2d` | `::new(channels, height, width, size)` |
+| `GlobalAvgPool` | `GlobalAvgPool::new(channels, height, width)` |
+| `BatchNorm` | `BatchNorm::new(channels, plane)`, with `plane` = height × width, or 1 after a dense layer |
+| `Activation` | `Activation::new(ActivationFn::Relu, len)`: `Relu`, `LeakyRelu`, `Elu`, `Sigmoid`, `Tanh`, `Softplus` |
+| `Dropout` | `Dropout::new(len, rate)` |
+| `Residual` | `Residual::new(len, span)`: adds the input of the layer `span` places earlier |
+
+Weights are initialised with `Init::He` by default (also `Xavier`, `Uniform`, `Zero`).
+
+## Training tools
+
+- **Losses** (`Loss`): `CrossEntropy` (with a numerically stable softmax) and `MeanSquaredError`,
+  with mixed targets for mixup.
+- **Optimizers**: `Adam`, `AdamW` (decoupled weight decay), `Sgd` with momentum, `RmsProp`, and
+  `clip_gradients` for clipping by global norm.
+- **Schedules** (`LrSchedule`): `Constant`, `Exponential { decay }`, `Step { factor, every }`,
+  `TimeBased { decay }` and `Cosine { min }` annealing.
+
+## How a convolution is computed
+
+`Conv2d` uses **im2col**: it copies every patch of the input into a column of a matrix, so the
+whole convolution becomes one matrix multiplication of the weights
+(`out_channels × in_channels·k²`) by that matrix (`in_channels·k² × height·width`). The
+multiplication works on 4×8 tiles of the result kept in local arrays, so the compiler keeps them
+in vector registers. The backward pass is two more multiplications, and the patch gradients
+are added back onto the input (col2im). Scratch buffers are reused per thread.
+
+This made a training step about 4× faster and inference about 5× faster than the earlier loop
+over kernel taps, in plain safe Rust.
+
+## Correctness
+
+`crates/nn/tests/gradient_check.rs` compares every analytic gradient with a numerical one
+(central finite differences), for every layer type, every activation and both losses. Batch
+normalisation, average pooling and shortcuts are checked in training mode over a whole batch,
+including a mixup target, and again with the batch split across two threads.
+
+Example: `cargo run -p rubigo-nn --example xor`.

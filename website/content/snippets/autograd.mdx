@@ -1,0 +1,17 @@
+```rust
+use rubigo::autograd::{Tensor, loss, nn::{Linear, Module, Relu, Sequential}, optim::{Adam, Optimizer}};
+
+let mut rng = Rng::new(0);
+let net = Sequential::new()
+    .add(Linear::new(2, 32, &mut rng))
+    .add(Relu)
+    .add(Linear::new(32, 2, &mut rng));
+let mut opt = Adam::new(net.parameters(), 0.01);
+let x = Tensor::from_matrix(train.records());
+for _ in 0..200 {
+    opt.zero_grad();
+    let loss = loss::cross_entropy(&net.forward(&x), train.targets());
+    loss.backward();
+    opt.step();
+}
+```

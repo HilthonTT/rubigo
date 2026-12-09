@@ -1,0 +1,104 @@
+export const metadata = { title: "Preprocessing" };
+
+# Preprocessing
+
+`rubigo::preprocessing` (crate `rubigo-preprocessing`): transformers that prepare features.
+Fit them on the training data only; the easiest way is a [pipeline](/docs/pipelines/).
+
+## Scalers
+
+| Scaler | Maps each feature to | Robust to outliers |
+|--------|----------------------|:------------------:|
+| `StandardScaler` | zero mean, unit variance | no |
+| `MinMaxScaler` | a fixed range, `[0, 1]` by default | no |
+| `MaxAbsScaler` | `[−1, 1]`, keeping zeros at zero (good for sparse data) | no |
+| `RobustScaler` | the median removed, divided by the interquartile range | yes |
+
+```rust
+use rubigo::preprocessing::{MinMaxScaler, RobustScaler, StandardScaler};
+
+let scaler = StandardScaler::params().fit(&train)?;
+let scaled = scaler.transform(train.records());
+let original = scaler.inverse_transform(&scaled);
+
+let minmax = MinMaxScaler::params().feature_range(-1.0, 1.0).fit(&train)?;
+let robust = RobustScaler::params().quantile_range(10.0, 90.0).fit(&train)?;
+```
+
+| Scaler | Setters |
+|--------|---------|
+| `StandardScaler` | `with_mean`, `with_std` (both `true`) |
+| `MinMaxScaler` | `feature_range(low, high)` |
+| `RobustScaler` | `with_centering`, `with_scaling` (both `true`), `quantile_range(low, high)` in percent |
+
+Every scaler implements `InverseTransformer`. A constant feature is left unscaled instead of
+being divided by zero.
+
+## Normaliser
+
+`Normalizer` rescales each **row** (not column) to unit norm. It learns nothing, so it is built
+directly:
+
+```rust
+use rubigo::preprocessing::{Norm, Normalizer};
+
+let unit_rows = Normalizer::new(Norm::L2).transform(&x); // or Norm::L1, Norm::Max
+```
+
+## One-hot encoding
+
+`OneHotEncoder` turns columns of integer category codes into one 0/1 column per category, and
+passes the other columns through:
+
+```rust
+use rubigo::preprocessing::{OneHotEncoder, Unknown};
+
+let encoder = OneHotEncoder::params()
+    .columns([0, 3])
+    .handle_unknown(Unknown::Ignore)
+    .fit(&train)?;
+let encoded = encoder.transform(test.records());
+let names = encoder.feature_names(&train.feature_names()); // e.g. "colour_2"
+```
+
+With `Unknown::Error` (the default), a category not seen during fitting makes `try_transform`
+return an error and `transform` panic. `Unknown::Ignore` encodes it as all zeros.
+
+## Polynomial features
+
+```rust
+use rubigo::preprocessing::PolynomialFeatures;
+
+let poly = PolynomialFeatures::params().degree(3).interaction_only(false).fit(&train)?;
+```
+
+Adds every product of features up to `degree` (default 2), so a linear model can fit curves.
+`interaction_only` keeps only products of distinct features; `include_bias` (default `true`)
+adds a constant column. `powers()` lists the exponents of every output column.
+
+## Missing values
+
+`SimpleImputer` is the only transformer that accepts NaN. It replaces missing values by a
+per-column statistic learned from the training data:
+
+```rust
+use rubigo::preprocessing::{SimpleImputer, Strategy};
+
+let imputer = SimpleImputer::params().strategy(Strategy::Median).fit(&train)?;
+```
+
+Strategies: `Mean` (default), `Median`, `MostFrequent` and `Constant(value)`.
+
+## Label encoding
+
+`LabelEncoder` maps text labels to class indices and back:
+
+```rust
+use rubigo::preprocessing::LabelEncoder;
+
+let encoder = LabelEncoder::fit(&["cat", "dog", "cat", "bird"])?;
+let codes = encoder.transform(&["dog", "bird"])?;      // [2, 0]: classes are sorted
+let labels = encoder.inverse_transform(&codes)?;       // ["dog", "bird"]
+```
+
+Example: `cargo run --release -p rubigo-preprocessing --example preprocess`.

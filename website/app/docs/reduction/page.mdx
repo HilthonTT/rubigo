@@ -1,0 +1,61 @@
+export const metadata = { title: "Dimensionality reduction" };
+
+# Dimensionality reduction
+
+`rubigo::reduction` (crate `rubigo-reduction`): fewer features with as little information lost
+as possible. Both models are `Transformer`s, so they fit into [pipelines](/docs/pipelines/).
+
+## PCA
+
+Principal component analysis projects the data onto the directions of largest variance. It
+takes the eigendecomposition of the covariance matrix.
+
+```rust
+use rubigo::reduction::{NComponents, Pca};
+
+let pca = Pca::params()
+    .n_components(NComponents::Variance(0.95))
+    .fit(&data)?;
+println!("{} of {} components keep 95% of the variance", pca.n_components(), pca.n_features());
+
+let reduced = pca.transform(data.records());
+let restored = pca.inverse_transform(&reduced); // back to the original space
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `n_components` | `All` | `NComponents::Count(k)`, or `Variance(f)` for the fewest components explaining a share `f` of the variance. A plain `usize` works too: `.n_components(2)` |
+| `whiten` | `false` | scale the components to unit variance |
+
+The fitted `Pca` has `components()`, `explained_variance()`, `explained_variance_ratio()`,
+`singular_values()` and `mean()`.
+
+## Random projections
+
+A random projection multiplies the data by a random matrix. By the Johnson–Lindenstrauss
+lemma, distances are preserved within a factor `1 ± eps` once there are enough components, no
+matter how many features you started with. It needs no fitting beyond the shape, so it is fast
+on very wide data.
+
+```rust
+use rubigo::reduction::{Projection, RandomProjection, johnson_lindenstrauss_min_dim};
+
+let projection = RandomProjection::params()
+    .projection(Projection::Sparse { density: None })
+    .n_components(64)
+    .seed(7)
+    .fit(&data)?;
+let projected = projection.transform(data.records());
+
+// How many components keep distances within ±10% for 10 000 records?
+let needed = johnson_lindenstrauss_min_dim(10_000, 0.1);
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `projection` | `Gaussian` | `Sparse { density }`: mostly zeros, faster; `density: None` uses `1/√features` |
+| `n_components` | | a fixed number of components |
+| `eps` | 0.1 | otherwise the Johnson–Lindenstrauss bound picks the number of components for this distortion (the default) |
+| `seed` | 0 | |
+
+Example: `cargo run -p rubigo-reduction --example pca_projection`.

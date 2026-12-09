@@ -1,0 +1,110 @@
+export const metadata = { title: "Dataset & models" };
+
+# Dataset & pre-trained models
+
+This project trains on the **animal classes of [CIFAR-10](https://www.cs.toronto.edu/~kriz/cifar.html)**:
+a public research dataset of 60 000 labelled 32×32 colour photos.
+
+| Class | Train | Test |
+|-------|------:|-----:|
+| bird  | 5 000 | 1 000 |
+| cat   | 5 000 | 1 000 |
+| deer  | 5 000 | 1 000 |
+| dog   | 5 000 | 1 000 |
+| frog  | 5 000 | 1 000 |
+| horse | 5 000 | 1 000 |
+
+The other four CIFAR-10 classes (airplane, automobile, ship, truck) are skipped when loading,
+unless you train with `--dataset cifar10`, which uses all ten.
+
+`--dataset cifar100` trains on [CIFAR-100](https://www.cs.toronto.edu/~kriz/cifar.html)
+instead: the same kind of 32×32 photos in 100 classes, with 500 training and 100 test images
+per class. The class names come from the dataset's `fine_label_names.txt`. `evaluate` works
+out which dataset a model needs from its class names.
+
+## Download
+
+```bash
+./scripts/download_data.sh          # Linux / macOS / WSL
+./scripts/download_data.sh cifar100 # CIFAR-100 (~161 MB)
+```
+```powershell
+.\scripts\download_data.ps1         # Windows PowerShell
+.\scripts\download_data.ps1 cifar100
+```
+
+This puts the files here:
+
+```text
+data/
+├── cifar-10-batches-bin/
+│   ├── batches.meta.txt
+│   ├── data_batch_1.bin … data_batch_5.bin   # training set
+│   └── test_batch.bin                         # test set
+└── cifar-100-binary/                          # only with `cifar100`
+    ├── fine_label_names.txt
+    ├── coarse_label_names.txt
+    ├── train.bin
+    └── test.bin
+```
+
+`cargo run --release -- vision expand` writes a 4× larger training set to
+`data/cifar-10-expanded/` (about 370 MB) in the same format. With `--dataset cifar100` it
+writes `data/cifar-100-expanded/` instead.
+
+The dataset files are **not** committed to git (see `.gitignore`). The pre-trained models in
+`models/` are, so you only need the data to train or evaluate.
+
+## File format
+
+We use the *binary* version because it needs no image decoder, so it can be read with
+the standard library alone. Each `.bin` file holds 10 000 records of 3 073 bytes:
+
+```text
+<1 byte label 0-9><1024 bytes red><1024 bytes green><1024 bytes blue>
+```
+
+Each colour plane is stored row by row, top to bottom. CIFAR-100 records have two label
+bytes, the coarse (superclass) label and then the fine label, so they are 3 074 bytes long.
+Rubigo uses the fine labels; `expand` writes 0 as the coarse label.
+
+## Citation
+
+> Alex Krizhevsky, *Learning Multiple Layers of Features from Tiny Images*, 2009.
+
+## Pre-trained models
+
+These models are committed so the classifier works right after cloning, with no
+dataset download and no training:
+
+```bash
+cargo run --release -- vision predict path/to/animal.ppm                    # single model
+cargo run --release -- vision predict path/to/animal.ppm --model models/ensemble --tta
+```
+
+| File | Trained on | Test accuracy | With `--tta` |
+|------|-----------|--------------:|-------------:|
+| `animals.bin` (default) | expanded dataset (120 000 images), 15 epochs | 78.4% | **81.0%** |
+| `ensemble/` (3 files) | standard dataset (30 000 images), 20 epochs each | 76.2% | 77.1% |
+
+The single model with `--tta` is the most accurate option. The ensemble shows how averaging
+3 weaker models beats each of them (72.8–74.1% alone).
+
+Every file is a self-contained [model file](/docs/model-format/) of about 600 KB. It holds
+the architecture, the class names (bird, cat, deer, dog, frog, horse) and the weights.
+
+To reproduce them, see [the training guide](/docs/vision-training/):
+
+```bash
+cargo run --release -- vision expand --seed 7
+cargo run --release -- vision train --data data/cifar-10-expanded --epochs 15 --seed 4 --threads 6 --val 0 --model models/animals.bin
+for seed in 1 2 3; do
+  cargo run --release -- vision train --seed $seed --threads 2 --val 0 --model models/ensemble/animals-seed$seed.bin
+done
+```
+
+These models were trained with version 0.2.0. Later versions process each layer over a
+whole batch and multiply matrices in a different order, so the commands now give models of
+the same quality but not bit-identical ones. Within one version, the same seed and the same
+`--threads` value reproduce the same model on the same platform. `--val 0` reproduces how these models were trained: the best epoch was chosen by
+test accuracy, which makes their figures slightly optimistic.

@@ -1,0 +1,48 @@
+export const metadata = { title: "Pipelines" };
+
+# Pipelines
+
+A `Pipeline` fits a transformer, transforms the data, then fits the next step on the result.
+The fitted pipeline applies the same chain when predicting.
+
+```rust
+use rubigo::prelude::*;
+use rubigo::preprocessing::{PolynomialFeatures, StandardScaler};
+use rubigo::linear::Ridge;
+
+let model = Pipeline::new(PolynomialFeatures::params().degree(3), StandardScaler::params())
+    .then(Ridge::params().alpha(0.1))
+    .fit(&train)?;
+
+let predicted = model.predict(test.records());
+```
+
+`Pipeline::new(first, second)` takes two steps; `.then(next)` appends another. A pipeline is
+itself a set of params (`Fit`), and the fitted result, a `FittedPipeline`, implements:
+
+- `Predict<T>` when the last step predicts,
+- `PredictProba` when the last step gives probabilities,
+- `Transformer` when every step transforms.
+
+## Why use one?
+
+Statistics learned by preprocessing, such as a scaler's means and standard deviations, must
+come from the **training data only**. If you scale the whole dataset first and then
+cross-validate, the validation folds have influenced the scaling: the score is optimistic.
+
+Because the scaler is fitted inside the pipeline, cross-validating a pipeline never leaks
+statistics from the validation fold:
+
+```rust
+use rubigo::model_selection::cross_validate;
+use rubigo::metrics::accuracy;
+use rubigo::svm::Svc;
+
+let pipeline = Pipeline::new(StandardScaler::params(), Svc::params().c(10.0));
+let cv = cross_validate(&pipeline, &data, 5, |model, valid| {
+    accuracy(valid.targets(), &model.predict(valid.records()))
+})?;
+```
+
+This is exactly what [`rubigo fit`](/docs/cli/) does: every model is fitted behind a
+`StandardScaler` on the training folds.

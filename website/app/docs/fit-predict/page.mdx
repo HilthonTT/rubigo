@@ -1,0 +1,86 @@
+export const metadata = { title: "Params → fit → model" };
+
+# Params → fit → model
+
+Every algorithm comes as **two types**: `FooParams` holds the hyperparameters and `Foo` is the
+fitted model. `Foo::params()` returns the defaults; setters chain and return a changed copy.
+
+```rust
+use rubigo::trees::{RandomForestClassifier, MaxFeatures};
+
+let params = RandomForestClassifier::params()
+    .n_trees(200)
+    .max_depth(Some(12))
+    .max_features(MaxFeatures::Sqrt)
+    .seed(7);
+let forest = params.fit(&train)?;                 // Fit<usize>
+let labels = forest.predict(test.records());      // Predict<usize>
+let proba = forest.predict_proba(test.records()); // PredictProba: rows × classes
+println!("out-of-bag accuracy: {:?}", forest.oob_score());
+```
+
+```text
+KMeans::params()          KMeansParams          ── setters return a new KMeansParams
+      .n_clusters(4)            │
+      .fit(&dataset)?           │ ParamGuard::check()  → Err(InvalidParameter) if out of range
+                                │ validate the data    → Err(EmptyDataset / Shape / …)
+                                ▼
+                             KMeans             ── fitted: centroids(), inertia(), …
+                                │ Predict<usize>, Transformer
+```
+
+The design follows [linfa](https://github.com/rust-ml/linfa), and through it scikit-learn, with
+one difference: hyperparameters and learned state are separate types. Because the type that
+predicts only exists after fitting, **an unfitted model cannot be asked to predict**. A fitted
+model never changes, so it can be shared between threads.
+
+## The traits
+
+All in `rubigo::prelude`:
+
+| Trait | Method | Implemented by |
+|-------|--------|----------------|
+| `Fit<T>` | `fit(&dataset) -> Result<Model>` | every `…Params`; unsupervised ones for any `T` |
+| `Predict<T>` | `predict(&records) -> Vec<T>` | classifiers (`usize`), regressors (`f64`), k-means / GMM (cluster index), DBSCAN (`Option<usize>`) |
+| `PredictProba` | `predict_proba(&records) -> Matrix` | logistic regression, naive Bayes, k-NN, trees, forests, boosting, GMM, MLP |
+| `Transformer` | `transform(&records) -> Matrix` | scalers, normaliser, one-hot, polynomial features, imputer, PCA, random projection, k-means (distances) |
+| `InverseTransformer` | `inverse_transform(&records) -> Matrix` | scalers, PCA |
+| `ParamGuard` | `check() -> Result<()>` | every `…Params` |
+
+`Predict` also has `predict_dataset`, and `Transformer` has `transform_dataset`, which keep the
+dataset's names and targets.
+
+Unsupervised algorithms implement `Fit<T>` for every `T`, so they accept labelled datasets and
+ignore the labels.
+
+## Errors
+
+`fit` first runs `ParamGuard::check`, so an out-of-range hyperparameter is an error **before
+any work is done**:
+
+```rust
+let err = Svc::params().c(-1.0).fit(&train).unwrap_err();
+// Error::InvalidParameter("C must be finite and positive, got -1")
+```
+
+The variants of `rubigo::Error`:
+
+| Variant | When |
+|---------|------|
+| `InvalidParameter` | a hyperparameter is out of range, e.g. a negative learning rate or `k = 0` |
+| `Shape` | two inputs do not fit together, e.g. 10 records but 9 targets |
+| `EmptyDataset` | the dataset has no records, or too few for the algorithm |
+| `Linalg` | a matrix is singular or not positive definite |
+| `NotConverged` | an iterative algorithm stopped without meeting its tolerance |
+| `Parse` | malformed input, e.g. an unparsable CSV cell |
+| `Io` | reading or writing a file failed |
+
+Bad data (empty, NaN, a mismatched number of targets) is also an `Err`. `predict`, on the other
+hand, **panics** when the records have a different number of features than the model was
+fitted on, as indexing out of bounds would: that is a programming error, not a data error.
+
+## Reproducibility
+
+Randomised algorithms (k-means, forests, boosting, random projections, MLPs) take a `seed` and
+derive one generator per independent unit of work (per tree, per k-means restart) from it, in a
+fixed order. The results are therefore **identical whatever the number of threads**.

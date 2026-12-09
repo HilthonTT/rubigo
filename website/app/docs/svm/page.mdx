@@ -1,0 +1,99 @@
+export const metadata = { title: "Support vector machines" };
+
+# Support vector machines
+
+`rubigo::svm` (crate `rubigo-svm`): maximum-margin classifiers and regressors.
+
+| Model | Task | Solver |
+|-------|------|--------|
+| `Svc` | classification, any kernel | SMO with second-order working-set selection (the libsvm algorithm) |
+| `Svr` | ε-insensitive regression, any kernel | the same SMO |
+| `LinearSvc` | classification, linear only | dual coordinate descent (the liblinear algorithm) |
+
+## Kernel SVM
+
+```rust
+use rubigo::svm::{ClassWeight, Gamma, Kernel, Svc};
+
+let model = Svc::params()
+    .c(10.0)
+    .kernel(Kernel::Rbf { gamma: Gamma::Scale })
+    .class_weight(ClassWeight::Balanced)
+    .fit(&train)?;
+
+let labels = model.predict(test.records());
+let scores = model.decision_function(test.records());
+println!("support vectors per class: {:?}", model.n_support());
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `c` | 1.0 | penalty on margin violations: larger fits the training data more tightly |
+| `kernel` | `Rbf { gamma: Scale }` | see below |
+| `class_weight` | `Uniform` | `Balanced` multiplies `C` by the inverse class frequency; `Manual(vec![…])` sets it per class |
+| `tol` | 1e-3 | stopping tolerance on the KKT conditions |
+| `max_iter` | 1 000 000 | |
+| `cache_size` | 200 | megabytes of kernel rows to keep (an LRU cache) |
+
+With more than two classes, `Svc` trains `k(k − 1)/2` **one-vs-one** classifiers and takes a
+majority vote. The fitted model exposes `support()`, `support_vectors()`, `dual_coef()`,
+`intercepts()` and `converged()`.
+
+### Kernels
+
+| Kernel | `K(a, b)` |
+|--------|-----------|
+| `Kernel::Linear` | `a · b` |
+| `Kernel::Rbf { gamma }` | `exp(−γ ‖a − b‖²)` |
+| `Kernel::Polynomial { degree, gamma, coef0 }` | `(γ a · b + coef0)^degree` |
+| `Kernel::Sigmoid { gamma, coef0 }` | `tanh(γ a · b + coef0)` |
+
+`gamma` is a `Gamma`:
+
+- `Gamma::Scale` (default): `1 / (n_features · Var(X))`, scikit-learn's default, which adapts
+  to the scale of the data;
+- `Gamma::Auto`: `1 / n_features`;
+- `Gamma::Value(g)`: a fixed value.
+
+Shortcuts: `Kernel::rbf(0.5)` and `Kernel::polynomial(3, 1.0)`.
+
+Kernel SVMs are sensitive to feature scales: put a `StandardScaler` in front, in a
+[pipeline](/docs/pipelines/).
+
+## Support vector regression
+
+```rust
+use rubigo::svm::Svr;
+
+let model = Svr::params().c(10.0).epsilon(0.05).fit(&train)?;
+```
+
+Errors smaller than `epsilon` (default 0.1) are ignored; only records outside the ε-tube
+become support vectors. The other setters are those of `Svc` except `class_weight`.
+
+## Linear SVM
+
+For many records or many features, a linear SVM trained in the dual is much faster than a
+kernel SVM with a linear kernel: no kernel matrix is ever formed.
+
+```rust
+use rubigo::svm::{LinearSvc, Loss};
+
+let model = LinearSvc::params().c(1.0).loss(Loss::Hinge).fit(&train)?;
+println!("weights:\n{:?}", model.weights());
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `c` | 1.0 | |
+| `loss` | `SquaredHinge` | `Loss::Hinge` is the classic SVM; the squared hinge is differentiable and usually converges faster |
+| `tol` | 1e-4 | |
+| `max_iter` | 1000 | passes over the data per binary problem; check `converged()` |
+| `fit_intercept` | `true` | |
+| `intercept_scaling` | 1.0 | as in liblinear the intercept is regularised; a larger value weakens that |
+| `class_weight` | `Uniform` | |
+| `seed` | 0 | the random order coordinates are visited in |
+
+With more than two classes, `LinearSvc` trains one **one-vs-rest** classifier per class.
+
+Example: `cargo run --release -p rubigo-svm --example svm`.

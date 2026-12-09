@@ -1,0 +1,105 @@
+export const metadata = { title: "Data & datasets" };
+
+# Data & datasets
+
+## Matrix
+
+Records are a `Matrix`: dense, row-major `f64`, one row per sample and one column per feature.
+
+```rust
+use rubigo::prelude::*;
+
+let x = Matrix::from_rows(&[[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]);
+assert_eq!(x.shape(), (3, 2));
+
+let zeros = Matrix::zeros(3, 2);
+let flat = Matrix::new(2, 3, vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]); // rows, cols, data
+let product = x.matmul(&flat);                                     // 3×3
+let means = x.column_means();                                      // [3.0, 4.0]
+```
+
+`Matrix` has the operations the algorithms need: `transpose`, `matmul`, `gram`, `matvec`,
+`row`, `column`, `iter_rows`, `select_rows`, `select_columns`, `hstack`, `vstack`, `map`,
+`add`, `sub`, `scale`, column statistics (`column_means`, `column_variances`, `column_stds`,
+`column_mins`, `column_maxs`), `covariance` and `frobenius_norm`. The decompositions in
+`rubigo::linalg` (Cholesky, LU with partial pivoting, Householder QR least squares and a
+cyclic Jacobi eigendecomposition) work on it.
+
+## Dataset
+
+A `Dataset<T>` pairs the records with one target per row. The target type says what kind of
+problem it is:
+
+| Task | Target type | Example |
+|------|-------------|---------|
+| classification | `usize` (class `0..n`) | `Dataset::new(x, vec![0, 1, 1])` |
+| regression | `f64` | `Dataset::new(x, vec![2.5, 3.1, 0.4])` |
+| unsupervised | `()` | `Dataset::from(x)` |
+
+```rust
+let data = Dataset::new(x, vec![0, 1, 1])
+    .with_feature_names(["height", "weight"])
+    .with_target_names(["small", "large"]);
+
+println!("{} samples, {} features, {} classes", data.nsamples(), data.nfeatures(), data.n_classes());
+```
+
+`Dataset::new` panics if the number of targets does not match the number of rows;
+`Dataset::try_new` returns an `Error::Shape` instead.
+
+### Splitting and resampling
+
+| Method | Does |
+|--------|------|
+| `split(ratio)` | the first `ratio` of the rows, and the rest, without shuffling |
+| `train_test_split(test_ratio, &mut rng)` | shuffles, then splits off `test_ratio` of the rows as the test set |
+| `stratified_split(test_ratio, &mut rng)` | like `train_test_split`, keeping each class's proportion in both halves |
+| `shuffle(&mut rng)` | a shuffled copy |
+| `fold(k)` | `k` (train, validation) pairs for cross-validation |
+| `bootstrap(n, &mut rng)` | `n` rows drawn with replacement |
+| `select(&indices)` | the given rows |
+
+```rust
+let mut rng = Rng::new(42);
+let (train, test) = data.stratified_split(0.2, &mut rng);
+```
+
+`Rng` is a small seeded SplitMix64 generator: the same seed always gives the same split.
+
+## Loading CSV files
+
+`rubigo::csv::Csv::read` detects the delimiter (`,`, `;` or tab) and whether there is a header
+row; fields may be quoted. Then choose how to read it:
+
+```rust
+use rubigo::csv::Csv;
+
+let csv = Csv::read("flowers.csv")?;
+let flowers = csv.classification(Some("species"))?; // Dataset<usize>
+let houses = Csv::read("houses.csv")?.regression(None)?; // Dataset<f64>, the last column
+let points = Csv::read("points.csv")?.unlabeled()?;      // Dataset<()>
+```
+
+Every column except the target must be numeric. Text class labels (`setosa`, `spam`, …) are
+numbered in sorted order and kept as the dataset's target names. An unparsable cell is an
+`Error::Parse` that names the row and the column.
+
+## Synthetic datasets
+
+`rubigo::datasets` generates classic test problems, all seeded:
+
+| Function | Returns |
+|----------|---------|
+| `make_blobs(n, centers, features, std, seed)` | Gaussian blobs, one class per centre |
+| `make_moons(n, noise, seed)` | two interleaving half-circles |
+| `make_circles(n, factor, noise, seed)` | a small circle inside a large one |
+| `make_linear_classification(…)` | a noisy linearly separable problem |
+| `make_regression(n, features, bias, noise, seed)` | a linear regression problem, and the true weights |
+| `make_friedman1(n, features, noise, seed)` | Friedman's non-linear regression benchmark #1 |
+
+```rust
+use rubigo::datasets::{make_blobs, make_regression};
+
+let blobs = make_blobs(600, 3, 10, 1.5, 42);                 // 600 rows, 10 features, 3 classes
+let (data, true_weights) = make_regression(200, 5, 1.0, 0.1, 7);
+```

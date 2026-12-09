@@ -1,0 +1,92 @@
+export const metadata = { title: "Linear models" };
+
+# Linear models
+
+`rubigo::linear` (crate `rubigo-linear`): linear regression with and without penalties, and
+multinomial logistic regression.
+
+| Model | Task | Solver |
+|-------|------|--------|
+| `LinearRegression` | regression | Householder QR least squares |
+| `Ridge` | regression | Cholesky on the regularised normal equations |
+| `Lasso`, `ElasticNet` | regression | cyclic coordinate descent with soft-thresholding |
+| `LogisticRegression` | classification | L-BFGS with a Wolfe line search |
+
+## Least squares and ridge
+
+```rust
+use rubigo::linear::{LinearRegression, Ridge};
+
+let ols = LinearRegression::params().fit(&train)?;
+println!("weights {:?}, intercept {:.3}", ols.coefficients(), ols.intercept());
+
+let ridge = Ridge::params().alpha(1.0).fit(&train)?;
+let predicted = ridge.predict(test.records());
+```
+
+**Least squares** solves the centred problem with Householder QR, which avoids squaring the
+condition number as the normal equations would. Collinear columns make the problem singular:
+fitting returns an `Error::Linalg` rather than nonsense weights.
+
+**Ridge** adds `alpha · ‖w‖²`. The normal equations are always positive definite once `αI` is
+added, so Cholesky applies, and collinear columns are fine.
+
+| Setter | Default | |
+|--------|---------|---|
+| `alpha` | 1.0 | ridge only: the penalty strength |
+| `fit_intercept` | `true` | centre the data and learn an intercept |
+
+## Lasso and elastic net
+
+The **lasso** penalises `alpha · ‖w‖₁`, which sets the weights of irrelevant features exactly to
+zero: a built-in feature selection. The **elastic net** mixes the L1 and L2 penalties.
+
+```rust
+use rubigo::linear::{ElasticNet, Lasso};
+
+let lasso = Lasso::params().alpha(0.1).fit(&train)?; // an ElasticNet with l1_ratio = 1
+let kept = lasso.coefficients().iter().filter(|w| **w != 0.0).count();
+println!("{kept} features kept, converged: {}", lasso.converged());
+
+let net = ElasticNet::params().alpha(0.1).l1_ratio(0.5).fit(&train)?;
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `alpha` | 1.0 | overall penalty strength |
+| `l1_ratio` | 0.5 (1 for `Lasso`) | the share of L1: 1 is the lasso, 0 is ridge |
+| `max_iter` | 1000 | passes over the features |
+| `tol` | 1e-4 | stops when the duality gap is small enough, like scikit-learn |
+| `fit_intercept` | `true` | |
+
+The objective uses scikit-learn's scaling (`1/(2n) ‖y − Xw‖²` plus the penalty), so the same
+`alpha` gives the same model. Standardise the features first (in a [pipeline](/docs/pipelines/))
+so that the penalty treats them equally.
+
+## Logistic regression
+
+Multinomial (softmax) logistic regression with an L2 penalty, for two or more classes.
+Following scikit-learn, `alpha = 1/C`.
+
+```rust
+use rubigo::linear::LogisticRegression;
+
+let model = LogisticRegression::params().alpha(0.1).fit(&train)?;
+let labels = model.predict(test.records());
+let proba = model.predict_proba(test.records());
+println!("{} iterations, final loss {:.4}", model.n_iter(), model.loss());
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `alpha` | 1.0 | L2 penalty, the inverse of scikit-learn's `C` |
+| `fit_intercept` | `true` | |
+| `max_iter` | 100 | L-BFGS iterations |
+| `tol` | 1e-6 | gradient tolerance |
+
+The loss is minimised with a from-scratch L-BFGS and a Wolfe line search; softmax uses
+log-sum-exp, so large scores never overflow. The fitted model has `coefficients()` (a
+classes × features `Matrix`), `intercepts()`, `decision_function` (the raw scores) and
+`converged()`.
+
+Example: `cargo run --release -p rubigo-linear --example linear_models`.

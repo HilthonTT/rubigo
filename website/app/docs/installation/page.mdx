@@ -1,0 +1,73 @@
+export const metadata = { title: "Installation" };
+
+# Installation
+
+You need [Rust](https://rustup.rs) **1.85 or newer** (the workspace uses the 2024 edition).
+Nothing else: Rubigo has no dependencies, no system libraries and no build scripts.
+
+## As a library
+
+Rubigo is not on crates.io yet; depend on the repository:
+
+```toml title="Cargo.toml"
+[dependencies]
+rubigo = { git = "https://github.com/HilthonTT/rubigo" }
+```
+
+Every algorithm family is a Cargo feature, all on by default. To compile only what you need,
+turn the defaults off and pick features:
+
+```toml title="Cargo.toml"
+[dependencies]
+rubigo = { git = "https://github.com/HilthonTT/rubigo", default-features = false, features = ["linear", "trees"] }
+```
+
+| Feature | Module | Crate |
+|---------|--------|-------|
+| `linear` | `rubigo::linear` | `rubigo-linear` |
+| `trees` | `rubigo::trees` | `rubigo-trees` |
+| `bayes` | `rubigo::bayes` | `rubigo-bayes` |
+| `neighbors` | `rubigo::neighbors` | `rubigo-neighbors` |
+| `clustering` | `rubigo::clustering` | `rubigo-clustering` |
+| `reduction` | `rubigo::reduction` | `rubigo-reduction` |
+| `preprocessing` | `rubigo::preprocessing` | `rubigo-preprocessing` |
+| `svm` | `rubigo::svm` | `rubigo-svm` |
+| `autograd` | `rubigo::autograd` | `rubigo-autograd` |
+| `nn` | `rubigo::nn` | `rubigo-nn` |
+| `vision` | `rubigo::vision` (enables `nn`) | `rubigo-vision` |
+
+`rubigo-core` is always included: its contents (`Matrix`, `Dataset`, the traits, metrics,
+`datasets`, `csv`, …) are re-exported at the root of the `rubigo` crate. Each crate can also be
+used on its own, for example `rubigo-trees` with `rubigo-core`.
+
+## The command-line tool
+
+Clone the repository and run the CLI through Cargo:
+
+```bash
+git clone https://github.com/HilthonTT/rubigo
+cd rubigo
+cargo run --release -- demo
+```
+
+Or install it as `rubigo`:
+
+```bash
+cargo install --path crates/cli
+rubigo help
+```
+
+Always build in **release mode** for real work. Training and fitting are many times faster
+than in a debug build.
+
+> For extra speed, let the compiler use every instruction your CPU has:
+> `RUSTFLAGS="-C target-cpu=native" cargo build --release`. The code relies on
+> auto-vectorisation (it cannot use `unsafe` intrinsics), so this enables AVX2 where available.
+
+## API reference
+
+The full API documentation is generated from the source:
+
+```bash
+cargo doc --workspace --no-deps --open
+```

@@ -98,6 +98,9 @@ for _ in 0..200 {
 
 ## Documentation
 
+The full documentation is at **[hilthontt.github.io/rubigo](https://hilthontt.github.io/rubigo/)**
+(source in [`website/`](website)). The same guides are also here as Markdown:
+
 - [Guide](docs/guide.md): the API pattern, datasets, pipelines, cross-validation, every crate
 - [CLI](docs/cli.md): `fit`, `cluster`, `demo`, `models` and `vision`
 - [Architecture](docs/architecture.md): how the workspace is organised and how the algorithms work

@@ -1,0 +1,59 @@
+export const metadata = { title: "Naive Bayes" };
+
+# Naive Bayes
+
+`rubigo::bayes` (crate `rubigo-bayes`): classifiers that assume the features are independent
+given the class. They train in a single pass, need little data, and give probabilities.
+
+| Model | Features | Example use |
+|-------|----------|-------------|
+| `GaussianNb` | continuous, roughly normal per class | measurements |
+| `MultinomialNb` | non-negative counts | word counts in documents |
+| `BernoulliNb` | binary (present / absent) | word presence, flags |
+
+All three implement `Fit<usize>`, `Predict<usize>` and `PredictProba`, and have
+`predict_log_proba`, which stays accurate when probabilities are tiny.
+
+## Gaussian
+
+```rust
+use rubigo::bayes::GaussianNb;
+
+let model = GaussianNb::params().fit(&train)?;
+let proba = model.predict_proba(test.records());
+println!("per-class means:\n{:?}", model.means());
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `var_smoothing` | 1e-9 | added to every variance, as a share of the largest feature variance, for stability |
+| `priors` | `None` | `Some(vec![…])` fixes the class priors instead of learning them |
+
+### Streaming data
+
+`GaussianNb::update` folds a new batch into a fitted model, giving the same result as fitting
+on all the data at once:
+
+```rust
+let mut model = GaussianNb::params().fit(&first_batch)?;
+model.update(&second_batch)?;
+model.update(&third_batch)?;
+```
+
+## Multinomial and Bernoulli
+
+```rust
+use rubigo::bayes::{BernoulliNb, MultinomialNb};
+
+let counts = MultinomialNb::params().alpha(0.5).fit(&word_counts)?;
+let flags = BernoulliNb::params().binarize(Some(0.0)).fit(&word_counts)?;
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `alpha` | 1.0 | additive (Laplace) smoothing, so an unseen feature never gives a zero probability |
+| `fit_prior` | `true` | learn the class priors; `false` uses uniform priors |
+| `priors` | `None` | fixed class priors |
+| `binarize` | `Some(0.0)` | Bernoulli only: values above the threshold count as present; `None` if the data is already 0/1 |
+
+Example: `cargo run --release -p rubigo-bayes --example naive_bayes`.

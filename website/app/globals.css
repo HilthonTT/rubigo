@@ -1,0 +1,181 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+/* Ink and rust on cream paper, the colours of the logo (scripts/make_logo.py). */
+@theme {
+  --color-paper: #f8f2e7;
+  --color-card: #fffbf3;
+  --color-sand: #efe6d6;
+  --color-line: #e3d8c5;
+  --color-muted: #74675b;
+  --color-ink: #201c19;
+  --color-rust: #bb5015;
+  --color-rust-light: #e07a3c;
+  --color-rust-dark: #8e3a0c;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Hard offset shadows echo the logo's thick outlines. */
+  --shadow-block: 4px 4px 0 0 var(--color-ink);
+  --shadow-block-rust: 4px 4px 0 0 var(--color-rust);
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-padding-top: 5rem;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+::selection {
+  background: var(--color-rust-light);
+  color: var(--color-ink);
+}
+
+/* A faded dot grid behind the hero. */
+.bg-dots {
+  background-image: radial-gradient(var(--color-line) 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(to bottom, black 30%, transparent 100%);
+}
+
+/* ---- Documentation prose ------------------------------------------------------------- */
+
+.prose {
+  --tw-prose-body: var(--color-ink);
+  --tw-prose-headings: var(--color-ink);
+  --tw-prose-links: var(--color-rust-dark);
+  --tw-prose-bold: var(--color-ink);
+  --tw-prose-code: var(--color-ink);
+  --tw-prose-quotes: var(--color-ink);
+  --tw-prose-quote-borders: var(--color-rust);
+  --tw-prose-bullets: var(--color-rust);
+  --tw-prose-counters: var(--color-rust-dark);
+  --tw-prose-hr: var(--color-line);
+  --tw-prose-th-borders: var(--color-ink);
+  --tw-prose-td-borders: var(--color-line);
+  max-width: none;
+}
+
+.prose a {
+  text-decoration-color: var(--color-rust-light);
+  text-underline-offset: 3px;
+}
+.prose a:hover {
+  color: var(--color-rust);
+}
+
+/* Headings link to themselves (rehype-slug ids); keep them clear of the sticky header. */
+.prose :is(h2, h3) {
+  scroll-margin-top: 5rem;
+}
+.prose h2 {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--color-line);
+}
+
+/* Inline code: a sand chip without the typography plugin's back-ticks. */
+.prose :not(pre) > code {
+  background: var(--color-sand);
+  border: 1px solid var(--color-line);
+  border-radius: 0.35rem;
+  padding: 0.1rem 0.35rem;
+  font-weight: 500;
+  font-size: 0.85em;
+}
+.prose :not(pre) > code::before,
+.prose :not(pre) > code::after {
+  content: none;
+}
+
+/* Tables scroll on small screens instead of overflowing the page. */
+.prose table {
+  display: block;
+  overflow-x: auto;
+  font-size: 0.875rem;
+}
+.prose thead th {
+  white-space: nowrap;
+}
+
+.prose blockquote {
+  font-style: normal;
+  background: var(--color-card);
+  border-radius: 0 0.5rem 0.5rem 0;
+  padding: 0.25rem 1rem;
+}
+.prose blockquote p::before,
+.prose blockquote p::after {
+  content: none;
+}
+
+/* ---- Code blocks (rehype-pretty-code) ------------------------------------------------- */
+
+figure[data-rehype-pretty-code-figure] {
+  margin: 1.5rem 0;
+}
+
+pre {
+  background: var(--color-ink) !important;
+  color: #ebdbb2;
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-block-rust);
+  padding: 1rem 0 !important;
+  overflow-x: auto;
+  font-size: 0.85rem;
+  line-height: 1.65;
+}
+
+pre > code {
+  display: grid;
+  min-width: 100%;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+}
+
+pre [data-line] {
+  padding: 0 1.25rem;
+}
+
+/* A small language label in the corner of each block. */
+figure[data-rehype-pretty-code-figure] {
+  position: relative;
+}
+figure[data-rehype-pretty-code-figure] pre[data-language]::before {
+  content: attr(data-language);
+  position: absolute;
+  top: 0.5rem;
+  right: 0.85rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #a89984;
+}
+figure[data-rehype-pretty-code-figure] pre:is([data-language="plaintext"], [data-language="text"])::before {
+  content: none;
+}
+
+/* File-name captions (```rust title="src/main.rs"): a tab sitting on the block. */
+figcaption[data-rehype-pretty-code-title] {
+  display: inline-block;
+  margin-bottom: -0.25rem;
+  padding: 0.3rem 0.8rem 0.55rem;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: var(--color-rust);
+  color: var(--color-paper);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+figcaption[data-rehype-pretty-code-title] + pre {
+  margin-top: 0;
+  border-top-left-radius: 0;
+}

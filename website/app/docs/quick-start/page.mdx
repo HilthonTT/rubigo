@@ -1,0 +1,110 @@
+export const metadata = { title: "Quick start" };
+
+# Quick start
+
+Every algorithm in Rubigo follows the same three steps: **configure** the hyperparameters,
+**fit** them to data, then **predict** with the fitted model.
+
+## Your first model
+
+This scales two-moons data and fits a kernel SVM inside a pipeline:
+
+```rust title="src/main.rs"
+use rubigo::prelude::*;
+use rubigo::datasets::make_moons;
+use rubigo::metrics::accuracy;
+use rubigo::preprocessing::StandardScaler;
+use rubigo::svm::Svc;
+
+fn main() -> Result<()> {
+    let data = make_moons(500, 0.2, 42);
+    let (train, test) = data.train_test_split(0.25, &mut Rng::new(1));
+
+    // Scale the features, then fit a kernel SVM; the scaler only ever sees the training data.
+    let model = Pipeline::new(StandardScaler::params(), Svc::params().c(10.0)).fit(&train)?;
+    let predicted = model.predict(test.records());
+    println!("accuracy: {:.1}%", accuracy(test.targets(), &predicted) * 100.0);
+    Ok(())
+}
+```
+
+A few things to notice:
+
+- `rubigo::prelude::*` brings in `Matrix`, `Dataset`, `Rng`, `Pipeline`, `Result` and the
+  `Fit`, `Predict` and `Transformer` traits.
+- `Svc::params()` returns the default hyperparameters; `.c(10.0)` returns a changed copy.
+- `fit` returns a `Result`: hyperparameters are checked first, so `Svc::params().c(-1.0)`
+  fails with `Error::InvalidParameter` before any work is done.
+- `make_moons(500, 0.2, 42)` is seeded, so the program prints the same accuracy every time.
+
+## Compare a few models
+
+Cross-validation scores a model on several train/validation splits:
+
+```rust
+use rubigo::model_selection::cross_validate;
+use rubigo::neighbors::KNeighborsClassifier;
+use rubigo::trees::RandomForestClassifier;
+
+let knn = cross_validate(&KNeighborsClassifier::params().k(7), &data, 5, |model, valid| {
+    accuracy(valid.targets(), &model.predict(valid.records()))
+})?;
+let forest = cross_validate(&RandomForestClassifier::params().seed(0), &data, 5, |model, valid| {
+    accuracy(valid.targets(), &model.predict(valid.records()))
+})?;
+println!("k-NN   {:.3} ± {:.3}", knn.mean(), knn.std());
+println!("forest {:.3} ± {:.3}", forest.mean(), forest.std());
+```
+
+See [model selection](/docs/model-selection/) for grid search.
+
+## Train a neural network
+
+The [autograd](/docs/autograd/) crate builds networks from tensors, PyTorch-style:
+
+```rust
+use rubigo::autograd::{Tensor, loss, nn::{Linear, Module, Relu, Sequential}, optim::{Adam, Optimizer}};
+
+let mut rng = Rng::new(0);
+let net = Sequential::new()
+    .add(Linear::new(2, 32, &mut rng))
+    .add(Relu)
+    .add(Linear::new(32, 2, &mut rng));
+let mut opt = Adam::new(net.parameters(), 0.01);
+let x = Tensor::from_matrix(train.records());
+for _ in 0..200 {
+    opt.zero_grad();
+    let loss = loss::cross_entropy(&net.forward(&x), train.targets());
+    loss.backward();
+    opt.step();
+}
+```
+
+Or let `MlpClassifier` run the loop for you; it implements `Fit` and `Predict` like every
+other model.
+
+## Without writing code
+
+```bash
+cargo run --release -- demo                           # every model on synthetic datasets
+cargo run --release -- fit data.csv --target label    # rank the models on your CSV file
+cargo run --release -- cluster data.csv --algorithm gmm --k 3
+cargo run --release -- vision predict my-photo.jpg    # the pre-trained animal classifier
+```
+
+## Runnable examples
+
+Each crate has an `examples/` folder:
+
+```bash
+cargo run --release -p rubigo-linear --example linear_models
+cargo run --release -p rubigo-trees --example compare_trees
+cargo run --release -p rubigo-bayes --example naive_bayes
+cargo run --release -p rubigo-neighbors --example knn
+cargo run --release -p rubigo-svm --example svm
+cargo run --release -p rubigo-clustering --example compare_clusterers
+cargo run --release -p rubigo-reduction --example pca_projection
+cargo run --release -p rubigo-preprocessing --example preprocess
+cargo run --release -p rubigo-autograd --example moons
+cargo run -p rubigo-nn --example xor
+```
