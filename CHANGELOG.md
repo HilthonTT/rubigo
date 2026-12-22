@@ -112,6 +112,9 @@ All notable changes to this project are documented here. The format follows
 - `Predictor` has a new required method, `logit_gradient`, used by the heat maps.
 
 ### Fixed
+- `train --width` is limited to 4096 instead of panicking on larger values, and `expand` rejects
+  shifts as large as the image and non-finite angles.
+- Model files with extra bytes after the last layer are rejected.
 - Rendered decision trees show small thresholds (`2.5e-7`) instead of `0`, and
   `ConfusionMatrix::render` widens its columns so that long class names do not run together.
 - **CSV:** quoted fields may contain line breaks (`to_csv_string` already wrote them, but

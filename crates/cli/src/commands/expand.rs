@@ -26,6 +26,7 @@ pub fn run(opts: &Options) -> AppResult {
         shift: opts.get("shift", defaults.shift)?,
         rotate: opts.get("rotate", defaults.rotate)?,
     };
+    options.check()?;
     let mut rng = Rng::new(opts.get("seed", time_seed())?);
 
     let train_set = kind.load(&data_dir, Split::Train)?;

@@ -1,5 +1,6 @@
-use super::Dataset;
 use super::augment::{flip_horizontal, rotate, translate};
+use super::{Dataset, IMAGE_SIZE};
+use crate::error::{Error, Result};
 use crate::nn::Rng;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -20,6 +21,23 @@ impl Default for ExpandOptions {
 }
 
 impl ExpandOptions {
+    /// Checks that the shift leaves some of the image in view and the angle is a number.
+    pub fn check(&self) -> Result<()> {
+        if self.shift.unsigned_abs() as usize >= IMAGE_SIZE {
+            return Err(Error::invalid_parameter(format!(
+                "shift must be smaller than the image size ({IMAGE_SIZE}), got {}",
+                self.shift
+            )));
+        }
+        if !self.rotate.is_finite() {
+            return Err(Error::invalid_parameter(format!(
+                "rotation must be a finite angle, got {}",
+                self.rotate
+            )));
+        }
+        Ok(())
+    }
+
     pub fn factor(&self) -> usize {
         1 + usize::from(self.flip) + usize::from(self.shift != 0) + usize::from(self.rotate != 0.0)
     }
@@ -68,5 +86,19 @@ mod tests {
             rotate: 0.0,
         };
         assert_eq!(expand(&ds, &none, &mut Rng::new(1)).len(), 3);
+    }
+
+    #[test]
+    fn checks_the_shift_and_the_angle() {
+        let options = |shift, rotate| ExpandOptions {
+            flip: false,
+            shift,
+            rotate,
+        };
+        assert!(ExpandOptions::default().check().is_ok());
+        assert!(options(-31, -90.0).check().is_ok());
+        assert!(options(32, 0.0).check().is_err());
+        assert!(options(i32::MIN, 0.0).check().is_err());
+        assert!(options(0, f32::NAN).check().is_err());
     }
 }

@@ -47,6 +47,6 @@ Activation function ids: `0` ReLU, `1` LeakyReLU, `2` ELU, `3` Sigmoid, `4` Tanh
 
 - New layer kinds or activation ids may be added; existing numbers never change.
 - The version only increases when existing files would be read differently.
-- Files are validated when loaded: truncated data, unknown kinds, parameter counts that do
+- Files are validated when loaded: truncated data, extra bytes at the end, unknown kinds, parameter counts that do
   not match the configuration, and layers that do not fit together are all rejected with an
   error rather than a crash.

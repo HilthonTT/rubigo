@@ -108,6 +108,12 @@ impl Network {
                 "model output size does not match its number of classes",
             ));
         }
+        if r.pos != bytes.len() {
+            return Err(Error::format(format!(
+                "{} unexpected bytes after the end of the model",
+                bytes.len() - r.pos
+            )));
+        }
         Ok(net)
     }
 
@@ -249,6 +255,9 @@ mod tests {
         let bytes = tiny_net().to_bytes();
         assert!(Network::from_bytes(&bytes[..bytes.len() - 1]).is_err());
         assert!(Network::from_bytes(b"garbage").is_err());
+        let mut longer = bytes.clone();
+        longer.push(0);
+        assert!(Network::from_bytes(&longer).is_err());
     }
 
     #[test]

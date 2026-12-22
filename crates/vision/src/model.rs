@@ -68,6 +68,10 @@ impl Default for ModelOptions {
     }
 }
 
+/// The widest first layer whose network still fits the layer size limits (the last stage has
+/// four times as many filters).
+const MAX_WIDTH: usize = 4096;
+
 impl ModelOptions {
     /// Checks that every option is in range, so that [`animal_cnn`] can build the network.
     pub fn check(&self) -> Result<()> {
@@ -77,10 +81,9 @@ impl ModelOptions {
                 self.dropout
             )));
         }
-        // The last stage has 4 × width filters.
-        if self.width == 0 || self.width.checked_mul(4).is_none() {
+        if !(1..=MAX_WIDTH).contains(&self.width) {
             return Err(Error::invalid_parameter(format!(
-                "width must be at least 1, got {}",
+                "width must be between 1 and {MAX_WIDTH}, got {}",
                 self.width
             )));
         }
@@ -270,5 +273,18 @@ mod tests {
         assert_eq!("stride".parse::<Pool>(), Ok(Pool::Stride));
         assert_eq!(Pool::Max.to_string(), "max");
         assert!("min".parse::<Pool>().is_err());
+    }
+
+    #[test]
+    fn rejects_widths_no_layer_can_hold() {
+        let options = |width| ModelOptions {
+            width,
+            ..ModelOptions::default()
+        };
+        assert!(options(MAX_WIDTH).check().is_ok());
+        for width in [0, MAX_WIDTH + 1, 1_000_000, usize::MAX] {
+            let net = animal_cnn(&labels(), &options(width), &mut Rng::new(1));
+            assert!(net.is_err(), "{width}");
+        }
     }
 }
