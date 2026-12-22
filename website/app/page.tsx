@@ -195,7 +195,7 @@ export default function Home() {
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                             src={asset("/media/logo.svg")}
-                            alt="The Rubigo logo: an ink-outlined cube with a small neural network on one face"
+                            alt="The Rubigo logo: a white cube on a dark tile, with a small neural network along its inner edges"
                             width={360}
                             height={360}
                             className="relative w-48 drop-shadow-[6px_6px_0_rgba(32,28,25,0.15)] sm:w-60 lg:w-64"

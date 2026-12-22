@@ -1,38 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="Rubigo: machine learning in pure Rust">
   <title>Rubigo</title>
-  <rect width="1280" height="360" rx="32" fill="#F8F2E7"/>
-  <polygon points="316.98,62 419.17,121 316.98,180 214.78,121" fill="#F8F2E7"/>
-  <polygon points="214.78,121 316.98,180 316.98,298 214.78,239" fill="#BB5015"/>
-  <polygon points="316.98,180 419.17,121 419.17,239 316.98,298" fill="#E9DFCC"/>
-  <line x1="339.46" y1="207.14" x2="368.07" y2="174.1" stroke="#201C19" stroke-width="3.12" stroke-linecap="round"/>
-  <line x1="339.46" y1="207.14" x2="368.07" y2="209.5" stroke="#201C19" stroke-width="3.12" stroke-linecap="round"/>
-  <line x1="339.46" y1="207.14" x2="368.07" y2="244.9" stroke="#201C19" stroke-width="3.12" stroke-linecap="round"/>
-  <line x1="339.46" y1="244.9" x2="368.07" y2="174.1" stroke="#201C19" stroke-width="3.12" stroke-linecap="round"/>
-  <line x1="339.46" y1="244.9" x2="368.07" y2="209.5" stroke="#201C19" stroke-width="3.12" stroke-linecap="round"/>
-  <line x1="339.46" y1="244.9" x2="368.07" y2="244.9" stroke="#201C19" stroke-width="3.12" stroke-linecap="round"/>
-  <line x1="368.07" y1="174.1" x2="396.68" y2="174.1" stroke="#201C19" stroke-width="3.12" stroke-linecap="round"/>
-  <line x1="368.07" y1="174.1" x2="396.68" y2="211.86" stroke="#201C19" stroke-width="3.12" stroke-linecap="round"/>
-  <line x1="368.07" y1="209.5" x2="396.68" y2="174.1" stroke="#201C19" stroke-width="3.12" stroke-linecap="round"/>
-  <line x1="368.07" y1="209.5" x2="396.68" y2="211.86" stroke="#201C19" stroke-width="3.12" stroke-linecap="round"/>
-  <line x1="368.07" y1="244.9" x2="396.68" y2="174.1" stroke="#201C19" stroke-width="3.12" stroke-linecap="round"/>
-  <line x1="368.07" y1="244.9" x2="396.68" y2="211.86" stroke="#201C19" stroke-width="3.12" stroke-linecap="round"/>
-  <circle cx="339.46" cy="207.14" r="7.32" fill="#F8F2E7" stroke="#201C19" stroke-width="4.16"/>
-  <circle cx="339.46" cy="244.9" r="7.32" fill="#F8F2E7" stroke="#201C19" stroke-width="4.16"/>
-  <circle cx="368.07" cy="174.1" r="7.32" fill="#F8F2E7" stroke="#201C19" stroke-width="4.16"/>
-  <circle cx="368.07" cy="209.5" r="7.32" fill="#F8F2E7" stroke="#201C19" stroke-width="4.16"/>
-  <circle cx="368.07" cy="244.9" r="7.32" fill="#F8F2E7" stroke="#201C19" stroke-width="4.16"/>
-  <circle cx="396.68" cy="174.1" r="7.32" fill="#BB5015" stroke="#201C19" stroke-width="4.16"/>
-  <circle cx="396.68" cy="211.86" r="7.32" fill="#BB5015" stroke="#201C19" stroke-width="4.16"/>
-  <path d="M214.78,121 L316.98,180 L419.17,121 M316.98,180 L316.98,298" fill="none" stroke="#201C19" stroke-width="8.06" stroke-linecap="round" stroke-linejoin="round"/>
-  <polygon points="316.98,62 419.17,121 419.17,239 316.98,298 214.78,239 214.78,121" fill="none" stroke="#201C19" stroke-width="13" stroke-linejoin="round"/>
-  <path d="M507.67,188 V153.8 A37.8,37.8 0 0 1 545.47,116" fill="none" stroke="#201C19" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M585.72,116 V152 A36,36 0 0 0 657.72,152 M657.72,116 V188" fill="none" stroke="#201C19" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M704.72,70 V188" fill="none" stroke="#201C19" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="740.72" cy="152" r="36" fill="none" stroke="#201C19" stroke-width="20"/>
-  <path d="M823.72,116 V188" fill="none" stroke="#201C19" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="823.72" cy="70" r="12.4" fill="#BB5015"/>
-  <circle cx="906.72" cy="152" r="36" fill="none" stroke="#201C19" stroke-width="20"/>
-  <path d="M942.72,116 V191.4 A34.2,34.2 0 0 1 874.32,191.4" fill="none" stroke="#201C19" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="1025.72" cy="152" r="36" fill="none" stroke="#201C19" stroke-width="20"/>
-  <text x="499.67" y="276" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="27" font-weight="600" fill="#74675B" letter-spacing="0.6">machine learning in pure Rust</text>
+  <rect width="1280" height="360" rx="24" fill="#14171C"/>
+  <path d="M329.53,180 L231.58,123.45 Q234.09,119.1 239.12,116.2 L319.48,69.8 Q329.53,64 339.58,69.8 L419.94,116.2 Q424.97,119.1 427.48,123.45 Z" fill="#FFFFFF"/>
+  <path d="M329.53,180 L329.53,293.1 Q324.51,293.1 319.48,290.2 L239.12,243.8 Q229.07,238 229.07,226.4 L229.07,133.6 Q229.07,127.8 231.58,123.45 Z" fill="#B4BCC8"/>
+  <path d="M329.53,180 L427.48,123.45 Q429.99,127.8 429.99,133.6 L429.99,226.4 Q429.99,238 419.94,243.8 L339.58,290.2 Q334.55,293.1 329.53,293.1 Z" fill="#DCE0E7"/>
+  <path d="M329.53,180 L267.25,144.04 M329.53,180 L391.81,144.04 M329.53,180 L329.53,251.92" fill="none" stroke="#14171C" stroke-width="11.6"/>
+  <circle cx="267.25" cy="144.04" r="15.66" fill="#14171C"/>
+  <circle cx="391.81" cy="144.04" r="15.66" fill="#14171C"/>
+  <circle cx="329.53" cy="251.92" r="15.66" fill="#14171C"/>
+  <circle cx="329.53" cy="180" r="23.2" fill="#14171C"/>
+  <path d="M506.49,110 V206" fill="none" stroke="#FFFFFF" stroke-width="17"/>
+  <path d="M506.49,154.84 A36.34,36.34 0 0 1 542.83,118.5 h5.1" fill="none" stroke="#FFFFFF" stroke-width="17"/>
+  <path d="M573.43,110 V158 A39.5,39.5 0 0 0 652.43,158" fill="none" stroke="#FFFFFF" stroke-width="17"/>
+  <path d="M652.43,110 V206" fill="none" stroke="#FFFFFF" stroke-width="17"/>
+  <path d="M690.68,63.92 V206" fill="none" stroke="#FFFFFF" stroke-width="17"/>
+  <circle cx="730.18" cy="158" r="39.5" fill="none" stroke="#FFFFFF" stroke-width="17"/>
+  <path d="M807.93,110 V206" fill="none" stroke="#FFFFFF" stroke-width="17"/>
+  <circle cx="807.93" cy="75.14" r="11.22" fill="#FFFFFF"/>
+  <circle cx="885.68" cy="158" r="39.5" fill="none" stroke="#FFFFFF" stroke-width="17"/>
+  <path d="M925.18,110 V206 A39.5,34.56 0 0 1 852.18,224.31" fill="none" stroke="#FFFFFF" stroke-width="17"/>
+  <circle cx="1002.93" cy="158" r="39.5" fill="none" stroke="#FFFFFF" stroke-width="17"/>
+  <text x="497.99" y="296" textLength="552.94" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="33" font-weight="500" fill="#A3ABB8">machine learning in pure Rust</text>
 </svg>

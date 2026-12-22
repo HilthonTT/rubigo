@@ -1,27 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Rubigo logo">
   <title>Rubigo</title>
-  <polygon points="128,10 230.19,69 128,128 25.81,69" fill="#F8F2E7"/>
-  <polygon points="25.81,69 128,128 128,246 25.81,187" fill="#BB5015"/>
-  <polygon points="128,128 230.19,69 230.19,187 128,246" fill="#E9DFCC"/>
-  <line x1="150.48" y1="155.14" x2="179.1" y2="122.1" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
-  <line x1="150.48" y1="155.14" x2="179.1" y2="157.5" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
-  <line x1="150.48" y1="155.14" x2="179.1" y2="192.9" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
-  <line x1="150.48" y1="192.9" x2="179.1" y2="122.1" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
-  <line x1="150.48" y1="192.9" x2="179.1" y2="157.5" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
-  <line x1="150.48" y1="192.9" x2="179.1" y2="192.9" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
-  <line x1="179.1" y1="122.1" x2="207.71" y2="122.1" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
-  <line x1="179.1" y1="122.1" x2="207.71" y2="159.86" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
-  <line x1="179.1" y1="157.5" x2="207.71" y2="122.1" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
-  <line x1="179.1" y1="157.5" x2="207.71" y2="159.86" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
-  <line x1="179.1" y1="192.9" x2="207.71" y2="122.1" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
-  <line x1="179.1" y1="192.9" x2="207.71" y2="159.86" stroke="#201C19" stroke-width="2.88" stroke-linecap="round"/>
-  <circle cx="150.48" cy="155.14" r="7.32" fill="#F8F2E7" stroke="#201C19" stroke-width="3.84"/>
-  <circle cx="150.48" cy="192.9" r="7.32" fill="#F8F2E7" stroke="#201C19" stroke-width="3.84"/>
-  <circle cx="179.1" cy="122.1" r="7.32" fill="#F8F2E7" stroke="#201C19" stroke-width="3.84"/>
-  <circle cx="179.1" cy="157.5" r="7.32" fill="#F8F2E7" stroke="#201C19" stroke-width="3.84"/>
-  <circle cx="179.1" cy="192.9" r="7.32" fill="#F8F2E7" stroke="#201C19" stroke-width="3.84"/>
-  <circle cx="207.71" cy="122.1" r="7.32" fill="#BB5015" stroke="#201C19" stroke-width="3.84"/>
-  <circle cx="207.71" cy="159.86" r="7.32" fill="#BB5015" stroke="#201C19" stroke-width="3.84"/>
-  <path d="M25.81,69 L128,128 L230.19,69 M128,128 L128,246" fill="none" stroke="#201C19" stroke-width="7.44" stroke-linecap="round" stroke-linejoin="round"/>
-  <polygon points="128,10 230.19,69 230.19,187 128,246 25.81,187 25.81,69" fill="none" stroke="#201C19" stroke-width="12" stroke-linejoin="round"/>
+  <rect width="256" height="256" rx="56" fill="#14171C"/>
+  <path d="M128,128 L45.25,80.22 Q47.37,76.55 51.62,74.1 L119.51,34.9 Q128,30 136.49,34.9 L204.38,74.1 Q208.63,76.55 210.75,80.22 Z" fill="#FFFFFF"/>
+  <path d="M128,128 L128,223.55 Q123.76,223.55 119.51,221.1 L51.62,181.9 Q43.13,177 43.13,167.2 L43.13,88.8 Q43.13,83.9 45.25,80.22 Z" fill="#B4BCC8"/>
+  <path d="M128,128 L210.75,80.22 Q212.87,83.9 212.87,88.8 L212.87,167.2 Q212.87,177 204.38,181.9 L136.49,221.1 Q132.24,223.55 128,223.55 Z" fill="#DCE0E7"/>
+  <path d="M128,128 L75.38,97.62 M128,128 L180.62,97.62 M128,128 L128,188.76" fill="none" stroke="#14171C" stroke-width="9.8"/>
+  <circle cx="75.38" cy="97.62" r="13.23" fill="#14171C"/>
+  <circle cx="180.62" cy="97.62" r="13.23" fill="#14171C"/>
+  <circle cx="128" cy="188.76" r="13.23" fill="#14171C"/>
+  <circle cx="128" cy="128" r="19.6" fill="#14171C"/>
 </svg>

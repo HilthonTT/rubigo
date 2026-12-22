@@ -16,7 +16,8 @@ All notable changes to this project are documented here. The format follows
   files start with a `RUBIGO` header; files written by Pawnet still load.
 - `ConfusionMatrix` moved to `rubigo-core` and returns `f64`; the random-number generator is
   shared through `rubigo-core` too.
-- New logo and banner (`scripts/make_logo.py`).
+- New logo and banner (`scripts/make_logo.py`): a white cube on dark whose inner edges
+  form a small neural network, readable down to favicon size.
 
 ### Added
 - **`rubigo-core`:** `Matrix` and linear algebra (Cholesky, LU, QR least squares, Jacobi

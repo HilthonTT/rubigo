@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
-/* Ink and rust on cream paper, the colours of the logo (scripts/make_logo.py). */
+/* Ink and rust on cream paper. The logo itself is dark and white (scripts/make_logo.py). */
 @theme {
   --color-paper: #f8f2e7;
   --color-card: #fffbf3;
@@ -16,7 +16,7 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Hard offset shadows echo the logo's thick outlines. */
+  /* Hard offset shadows match the thick outlines of the cards. */
   --shadow-block: 4px 4px 0 0 var(--color-ink);
   --shadow-block-rust: 4px 4px 0 0 var(--color-rust);
 }
