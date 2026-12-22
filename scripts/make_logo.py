@@ -4,6 +4,9 @@ The mark is a solid hexagon that reads as an isometric cube. The three inner edg
 cube are cut out of it as a small network: one node connected to three others. It uses dark,
 white and greys only, and nothing finer, so it stays readable as a favicon. Standard library
 only.
+
+assets/banner.png is banner.svg rendered in a browser at twice its size, with the Inter font.
+This script does not write it: render it again after changing the banner.
 """
 import math
 import sys
