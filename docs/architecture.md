@@ -43,13 +43,13 @@ The design follows [linfa](https://github.com/rust-ml/linfa), and through it sci
 with one difference: hyperparameters and learned state are separate types.
 
 ```
-KMeans::params()          KMeansParams          ── setters return a new KMeansParams
-      .n_clusters(4)            │
-      .fit(&dataset)?           │ ParamGuard::check()  → Err(InvalidParameter) if out of range
-                                │ validate the data    → Err(EmptyDataset / Shape / …)
-                                ▼
-                             KMeans             ── fitted: centroids(), inertia(), …
-                                │ Predict<usize>, Transformer
+KMeans::params()     KMeansParams       ── each setter returns a changed copy
+    .n_clusters(4)      │
+    .fit(&dataset)?     │ ParamGuard::check()  → Err(InvalidParameter)
+                        │ validate the data    → Err(EmptyDataset / Shape / …)
+                        ▼
+                     KMeans             ── fitted: centroids(), inertia(), …
+                        │ Predict<usize>, Transformer
 ```
 
 An unfitted model cannot be asked to predict, because the type that predicts only exists

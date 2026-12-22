@@ -20,13 +20,13 @@ println!("out-of-bag accuracy: {:?}", forest.oob_score());
 ```
 
 ```text
-KMeans::params()          KMeansParams          ── setters return a new KMeansParams
-      .n_clusters(4)            │
-      .fit(&dataset)?           │ ParamGuard::check()  → Err(InvalidParameter) if out of range
-                                │ validate the data    → Err(EmptyDataset / Shape / …)
-                                ▼
-                             KMeans             ── fitted: centroids(), inertia(), …
-                                │ Predict<usize>, Transformer
+KMeans::params()     KMeansParams       ── each setter returns a changed copy
+    .n_clusters(4)      │
+    .fit(&dataset)?     │ ParamGuard::check()  → Err(InvalidParameter)
+                        │ validate the data    → Err(EmptyDataset / Shape / …)
+                        ▼
+                     KMeans             ── fitted: centroids(), inertia(), …
+                        │ Predict<usize>, Transformer
 ```
 
 The design follows [linfa](https://github.com/rust-ml/linfa), and through it scikit-learn, with

@@ -265,6 +265,15 @@ code[data-theme] span {
   background: var(--alt);
 }
 
+/* Diagrams and directory trees. The JetBrains Mono subset has no box-drawing characters, and
+   ones borrowed from another font have another width, so the whole block uses a system font
+   that has them. The lines are close enough for them to join. */
+.code-block pre:is([data-language="plaintext"], [data-language="text"]),
+.code-block pre:is([data-language="plaintext"], [data-language="text"]) code {
+  font-family: Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  line-height: 1.2;
+}
+
 pre > code {
   display: grid;
   min-width: 100%;
