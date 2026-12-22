@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { docs } from "@/lib/docs";
@@ -15,10 +16,10 @@ export function DocsNav({ onNavigate }: { onNavigate?: () => void }) {
     <nav aria-label="Documentation" className="space-y-6 text-sm">
       {docs.map((section) => (
         <div key={section.title}>
-          <p className="mb-2 font-mono text-xs font-bold uppercase tracking-wider text-muted">
+          <p className="mb-1.5 px-2.5 text-xs font-semibold uppercase tracking-wider text-muted">
             {section.title}
           </p>
-          <ul className="space-y-0.5 border-l-2 border-line">
+          <ul className="space-y-0.5">
             {section.pages.map((page) => {
               const active = pathname === page.href;
               return (
@@ -29,8 +30,8 @@ export function DocsNav({ onNavigate }: { onNavigate?: () => void }) {
                     aria-current={active ? "page" : undefined}
                     className={
                       active
-                        ? "-ml-0.5 block border-l-2 border-rust py-1 pl-3.5 font-semibold text-rust-dark"
-                        : "-ml-0.5 block border-l-2 border-transparent py-1 pl-3.5 hover:border-ink"
+                        ? "block rounded-lg bg-chip px-2.5 py-1.5 font-semibold"
+                        : "block rounded-lg px-2.5 py-1.5 text-soft transition hover:bg-chip/60 hover:text-ink"
                     }
                   >
                     {page.title}
@@ -47,14 +48,16 @@ export function DocsNav({ onNavigate }: { onNavigate?: () => void }) {
 
 /** The sidebar, folded into a disclosure on small screens. */
 export function MobileDocsNav() {
+  const details = useRef<HTMLDetailsElement>(null);
   return (
-    <details className="group mb-8 rounded-lg border-2 border-ink bg-card shadow-block lg:hidden">
+    <details ref={details} className="panel group mb-8 lg:hidden">
       <summary className="cursor-pointer list-none px-4 py-3 font-semibold">
         <span className="mr-2 inline-block transition group-open:rotate-90">›</span>
         Documentation menu
       </summary>
-      <div className="border-t-2 border-ink p-4">
-        <DocsNav />
+      <div className="border-t border-line p-4">
+        {/* The layout outlives a navigation, so the menu has to be closed by hand. */}
+        <DocsNav onNavigate={() => details.current?.removeAttribute("open")} />
       </div>
     </details>
   );

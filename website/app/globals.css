@@ -1,124 +1,199 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Ink and rust on cream paper. The logo itself is dark and white (scripts/make_logo.py). */
-@theme {
-  --color-paper: #f8f2e7;
-  --color-card: #fffbf3;
-  --color-sand: #efe6d6;
-  --color-line: #e3d8c5;
-  --color-muted: #74675b;
-  --color-ink: #201c19;
-  --color-rust: #bb5015;
-  --color-rust-light: #e07a3c;
-  --color-rust-dark: #8e3a0c;
+/* The logo's near-black, white and slate (scripts/make_logo.py), in a light and a dark theme.
+   The dark page has exactly the colour of the logo's tile. */
+:root {
+  color-scheme: light;
+  --page: #f7f8fa;
+  --alt: #eef0f3;
+  --card: #ffffff;
+  --chip: #e6e9ee;
+  --line: #dfe3e8;
+  --edge: #c3cad4;
+  --ink: #14171c;
+  --soft: #434b57;
+  --muted: #5d6673;
+  --window-shadow: 0 24px 60px -20px rgb(20 23 28 / 0.25);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #14171c;
+  --alt: #0f1115;
+  --card: #1b1f26;
+  --chip: #282d37;
+  --line: #2a2f39;
+  --edge: #414957;
+  --ink: #f4f6f8;
+  --soft: #b4bcc8;
+  --muted: #949dab;
+  --window-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.6);
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-alt: var(--alt);
+  --color-card: var(--card);
+  --color-chip: var(--chip);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-muted: var(--muted);
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Hard offset shadows match the thick outlines of the cards. */
-  --shadow-block: 4px 4px 0 0 var(--color-ink);
-  --shadow-block-rust: 4px 4px 0 0 var(--color-rust);
-}
-
-:root {
-  color-scheme: light;
+  --shadow-window: var(--window-shadow);
 }
 
 html {
   scroll-padding-top: 5rem;
+  scrollbar-color: var(--edge) var(--page);
 }
 
 body {
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--page);
+  color: var(--ink);
 }
 
 ::selection {
-  background: var(--color-rust-light);
-  color: var(--color-ink);
+  background: var(--ink);
+  color: var(--page);
 }
 
-/* ---- Scrollbars ---------------------------------------------------------------------- */
-
-/* Thin, theme-coloured scrollbars instead of the grey platform ones. */
-html {
-  scrollbar-color: #c9b9a1 var(--color-paper);
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
 }
+
 * {
   scrollbar-width: thin;
-  scrollbar-color: #c9b9a1 transparent;
+  scrollbar-color: var(--edge) transparent;
 }
 
-/* Code blocks scroll on a dark track. */
-pre,
-.code-scroll {
-  scrollbar-color: #5a4f45 transparent;
-}
-
-/* The docs sidebar shows its scrollbar only while hovered. */
+/* The docs sidebar shows its scrollbar only while in use. */
 .scroll-subtle {
   scrollbar-color: transparent transparent;
   scrollbar-gutter: stable;
 }
-.scroll-subtle:hover {
-  scrollbar-color: #c9b9a1 transparent;
+.scroll-subtle:is(:hover, :focus-within) {
+  scrollbar-color: var(--edge) transparent;
 }
 
-/* A faded dot grid behind the hero. */
-.bg-dots {
-  background-image: radial-gradient(var(--color-line) 1.2px, transparent 1.2px);
-  background-size: 22px 22px;
-  mask-image: linear-gradient(to bottom, black 30%, transparent 100%);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
 }
 
-/* Darker dots on the sand disc behind the hero logo. */
-.bg-dots-dark {
-  background-image: radial-gradient(#d6c7b0 1.4px, transparent 1.4px);
-  background-size: 18px 18px;
+/* ---- Shared pieces -------------------------------------------------------------------- */
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding: 0 1.25rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      background-color 0.2s,
+      border-color 0.2s;
+  }
+  .btn-primary {
+    background: var(--ink);
+    color: var(--page);
+  }
+  .btn-primary:hover {
+    background: var(--soft);
+  }
+  .btn-alt {
+    border-color: var(--edge);
+    background: var(--card);
+  }
+  .btn-alt:hover {
+    border-color: var(--ink);
+  }
+
+  .panel {
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--card);
+  }
+  a.panel {
+    transition: border-color 0.2s;
+  }
+  a.panel:hover {
+    border-color: var(--ink);
+  }
+
+  .icon-btn {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    place-items: center;
+    border-radius: 0.5rem;
+    color: var(--soft);
+    transition:
+      background-color 0.2s,
+      color 0.2s;
+  }
+  .icon-btn:hover {
+    background: var(--chip);
+    color: var(--ink);
+  }
 }
 
 /* ---- Documentation prose ------------------------------------------------------------- */
 
 .prose {
-  --tw-prose-body: var(--color-ink);
-  --tw-prose-headings: var(--color-ink);
-  --tw-prose-links: var(--color-rust-dark);
-  --tw-prose-bold: var(--color-ink);
-  --tw-prose-code: var(--color-ink);
-  --tw-prose-quotes: var(--color-ink);
-  --tw-prose-quote-borders: var(--color-rust);
-  --tw-prose-bullets: var(--color-rust);
-  --tw-prose-counters: var(--color-rust-dark);
-  --tw-prose-hr: var(--color-line);
-  --tw-prose-th-borders: var(--color-ink);
-  --tw-prose-td-borders: var(--color-line);
+  --tw-prose-body: var(--soft);
+  --tw-prose-headings: var(--ink);
+  --tw-prose-links: var(--ink);
+  --tw-prose-bold: var(--ink);
+  --tw-prose-code: var(--ink);
+  --tw-prose-quotes: var(--soft);
+  --tw-prose-quote-borders: var(--edge);
+  --tw-prose-bullets: var(--muted);
+  --tw-prose-counters: var(--muted);
+  --tw-prose-hr: var(--line);
+  --tw-prose-th-borders: var(--line);
+  --tw-prose-td-borders: var(--line);
   max-width: none;
 }
 
 .prose a {
-  text-decoration-color: var(--color-rust-light);
+  text-decoration-color: var(--muted);
   text-underline-offset: 3px;
 }
 .prose a:hover {
-  color: var(--color-rust);
+  text-decoration-color: var(--ink);
+  text-decoration-thickness: 2px;
 }
 
-/* Headings link to themselves (rehype-slug ids); keep them clear of the sticky header. */
-.prose :is(h2, h3) {
-  scroll-margin-top: 5rem;
-}
+/* Headings link to themselves (rehype-slug ids); html's scroll-padding clears the header. */
 .prose h2 {
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--color-line);
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
 }
 
-/* Inline code: a sand chip without the typography plugin's back-ticks. */
+/* Inline code: a chip without the typography plugin's back-ticks. */
 .prose :not(pre) > code {
-  background: var(--color-sand);
-  border: 1px solid var(--color-line);
+  background: var(--chip);
   border-radius: 0.35rem;
-  padding: 0.1rem 0.35rem;
+  padding: 0.15rem 0.35rem;
   font-weight: 500;
   font-size: 0.85em;
 }
@@ -133,15 +208,24 @@ pre,
   overflow-x: auto;
   font-size: 0.875rem;
 }
+.prose :is(th, td) {
+  border: 1px solid var(--line);
+  padding: 0.6rem 0.9rem !important;
+}
 .prose thead th {
+  background: var(--alt);
   white-space: nowrap;
+}
+.prose tbody tr:nth-child(even) {
+  background: var(--alt);
 }
 
 .prose blockquote {
   font-style: normal;
-  background: var(--color-card);
-  border-radius: 0 0.5rem 0.5rem 0;
-  padding: 0.25rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 0.25rem 1.25rem;
 }
 .prose blockquote p::before,
 .prose blockquote p::after {
@@ -154,60 +238,89 @@ figure[data-rehype-pretty-code-figure] {
   margin: 1.5rem 0;
 }
 
-pre {
-  background: var(--color-ink) !important;
-  color: #ebdbb2;
+/* Both themes are in the markup as variables (next.config.mjs). */
+code[data-theme] span {
+  color: var(--shiki-light);
+}
+[data-theme="dark"] code[data-theme] span {
+  color: var(--shiki-dark);
+}
+
+.code-block {
+  position: relative;
+}
+
+.code-block pre {
+  margin: 0;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
   border-radius: 0.75rem;
-  box-shadow: var(--shadow-block-rust);
-  padding: 1rem 0 !important;
+  padding: 1rem 0;
   overflow-x: auto;
   font-size: 0.85rem;
   line-height: 1.65;
+}
+[data-theme="dark"] .code-block pre {
+  background: var(--alt);
 }
 
 pre > code {
   display: grid;
   min-width: 100%;
-  background: transparent !important;
-  border: 0 !important;
-  padding: 0 !important;
 }
 
 pre [data-line] {
   padding: 0 1.25rem;
 }
 
-/* A small language label in the corner of each block. */
-figure[data-rehype-pretty-code-figure] {
-  position: relative;
-}
-figure[data-rehype-pretty-code-figure] pre[data-language]::before {
+/* The language in the corner of each block gives way to the copy button. */
+.code-block pre[data-language]::before {
   content: attr(data-language);
   position: absolute;
   top: 0.5rem;
   right: 0.85rem;
   font-family: var(--font-mono);
   font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #a89984;
+  color: var(--muted);
 }
-figure[data-rehype-pretty-code-figure] pre:is([data-language="plaintext"], [data-language="text"])::before {
+.code-block pre:is([data-language="plaintext"], [data-language="text"])::before,
+.code-block:is(:hover, :focus-within) pre::before {
   content: none;
+}
+.copy-code {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  border: 1px solid var(--line);
+  background: var(--card);
+  opacity: 0;
+}
+.code-block:is(:hover, :focus-within) .copy-code {
+  opacity: 1;
+}
+@media (hover: none) {
+  .code-block pre[data-language]::before {
+    content: none;
+  }
+  .copy-code {
+    opacity: 1;
+  }
 }
 
 /* File-name captions (```rust title="src/main.rs"): a tab sitting on the block. */
 figcaption[data-rehype-pretty-code-title] {
   display: inline-block;
-  margin-bottom: -0.25rem;
-  padding: 0.3rem 0.8rem 0.55rem;
-  border-radius: 0.5rem 0.5rem 0 0;
-  background: var(--color-rust);
-  color: var(--color-paper);
+  margin: 0 0 -1px;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 0.6rem 0.6rem 0 0;
+  background: var(--chip);
+  color: var(--soft);
   font-family: var(--font-mono);
   font-size: 0.75rem;
 }
-figcaption[data-rehype-pretty-code-title] + pre {
-  margin-top: 0;
+figcaption[data-rehype-pretty-code-title] + .code-block pre {
   border-top-left-radius: 0;
 }

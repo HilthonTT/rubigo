@@ -7,7 +7,7 @@ export function CodeTabs({ tabs }: { tabs: { label: string; content: ReactNode }
   const [active, setActive] = useState(0);
   return (
     <div>
-      <div role="tablist" className="flex flex-wrap gap-2">
+      <div role="tablist" className="mx-auto flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-card p-1">
         {tabs.map((tab, i) => (
           <button
             key={tab.label}
@@ -17,8 +17,8 @@ export function CodeTabs({ tabs }: { tabs: { label: string; content: ReactNode }
             onClick={() => setActive(i)}
             className={
               i === active
-                ? "rounded-md border-2 border-ink bg-ink px-3 py-1.5 font-mono text-sm text-paper"
-                : "rounded-md border-2 border-ink bg-card px-3 py-1.5 font-mono text-sm hover:bg-sand"
+                ? "shrink-0 rounded-full bg-ink px-4 py-1.5 text-sm font-medium text-page"
+                : "shrink-0 rounded-full px-4 py-1.5 text-sm font-medium text-soft transition hover:text-ink"
             }
           >
             {tab.label}

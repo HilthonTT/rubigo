@@ -18,7 +18,7 @@ const withMDX = createMDX({
     remarkPlugins: ["remark-gfm"],
     rehypePlugins: [
       "rehype-slug",
-      ["rehype-pretty-code", { theme: "gruvbox-dark-medium", keepBackground: false }],
+      ["rehype-pretty-code", { theme: { light: "github-light", dark: "github-dark" }, keepBackground: false }],
     ],
   },
 });

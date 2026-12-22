@@ -18,6 +18,9 @@ npm run build    # static site in out/
 - The logo, banner and figures are copied from `../assets/` into `public/media/` before every
   `dev` and `build` (`scripts/copy-assets.mjs`); reference them as `/media/<file>`.
 - The landing page is `app/page.tsx`; its code samples are MDX snippets in `content/snippets/`.
+- The colours of the light and dark themes are the variables at the top of `app/globals.css`.
+- Search (Ctrl+K) runs in the browser on `search.json`, which `app/search.json/route.ts` builds
+  from the MDX pages. It covers every page listed in `lib/docs.ts`.
 
 ## Deployment
 

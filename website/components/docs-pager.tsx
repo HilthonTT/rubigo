@@ -19,12 +19,12 @@ export function DocsPager() {
         {previous ? (
           <Link
             href={previous.href}
-            className="group rounded-lg border-2 border-ink bg-card p-4 shadow-block transition hover:-translate-y-0.5"
+            className="panel p-4"
           >
             <span className="flex items-center gap-1 text-xs text-muted">
               <ArrowLeft className="size-3.5" /> Previous
             </span>
-            <span className="font-semibold group-hover:text-rust-dark">{previous.title}</span>
+            <span className="font-semibold">{previous.title}</span>
           </Link>
         ) : (
           <span />
@@ -32,12 +32,12 @@ export function DocsPager() {
         {next && (
           <Link
             href={next.href}
-            className="group rounded-lg border-2 border-ink bg-card p-4 text-right shadow-block transition hover:-translate-y-0.5"
+            className="panel p-4 text-right"
           >
             <span className="flex items-center justify-end gap-1 text-xs text-muted">
               Next <ArrowRight className="size-3.5" />
             </span>
-            <span className="font-semibold group-hover:text-rust-dark">{next.title}</span>
+            <span className="font-semibold">{next.title}</span>
           </Link>
         )}
       </div>
@@ -45,7 +45,7 @@ export function DocsPager() {
         Found a mistake?{" "}
         <a
           href={`${site.repo}/edit/main/website/app/docs/${source}`}
-          className="underline decoration-rust-light underline-offset-2 hover:text-rust-dark"
+          className="underline underline-offset-2 hover:text-ink"
         >
           Edit this page on GitHub
         </a>

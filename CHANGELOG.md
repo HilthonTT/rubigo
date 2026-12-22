@@ -18,6 +18,8 @@ All notable changes to this project are documented here. The format follows
   shared through `rubigo-core` too.
 - New logo and banner (`scripts/make_logo.py`): a white cube on dark whose inner edges
   form a small neural network, readable down to favicon size.
+- The website matches the logo, in a light and a dark theme, and gained full-text search
+  (Ctrl+K), an outline of each page and copy buttons on code blocks.
 
 ### Added
 - **`rubigo-core`:** `Matrix` and linear algebra (Cholesky, LU, QR least squares, Jacobi

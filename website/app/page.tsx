@@ -9,7 +9,6 @@ import {
     Layers,
     Minimize2,
     Percent,
-    ShieldCheck,
     SlidersHorizontal,
     Split,
     Terminal,
@@ -127,143 +126,195 @@ const stats = [
     { value: "81%", label: "animal accuracy" },
 ];
 
+const pattern = [
+    {
+        title: "Configure",
+        href: "/docs/fit-predict/",
+        body: "Hyperparameters are chained on their own type and validated before any work is done, so a negative C is an error, not a silent mistake.",
+    },
+    {
+        title: "Fit",
+        href: "/docs/pipelines/",
+        body: "Fitting returns a model that never changes and is reproducible from its seed. Pipelines keep preprocessing inside cross-validation.",
+    },
+    {
+        title: "Predict",
+        href: "/docs/model-selection/",
+        body: "Every model predicts the same way, so they are easy to swap and compare. Defaults follow scikit-learn.",
+    },
+];
+
+const steps = [
+    {
+        title: "Install Rubigo",
+        href: "/docs/installation/",
+        body: `Clone the repository and build it with Rust ${site.rust} or newer.`,
+    },
+    {
+        title: "Fit a first model",
+        href: "/docs/quick-start/",
+        body: "Load a dataset, train a model and score it in a few lines.",
+    },
+    {
+        title: "Rank them all",
+        href: "/docs/cli/",
+        body: "Point the command line at a CSV file and compare every model on it.",
+    },
+    {
+        title: "Read the source",
+        href: "/docs/architecture/",
+        body: "See how the crates fit together. Every solver is plain, readable Rust.",
+    },
+];
+
+function SectionHeading({
+    title,
+    children,
+}: {
+    title: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <div className="mx-auto mb-10 max-w-2xl text-center">
+            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
+                {title}
+            </h2>
+            <p className="mt-3 text-lg text-soft">{children}</p>
+        </div>
+    );
+}
+
+function Index({ value }: { value: number }) {
+    return (
+        <span
+            className="grid size-7 place-items-center rounded-lg bg-chip text-sm font-bold"
+            aria-hidden="true"
+        >
+            {value}
+        </span>
+    );
+}
+
 export default function Home() {
     return (
-        <main>
+        <main className="mx-auto max-w-6xl space-y-24 px-4 pb-24 pt-12 sm:px-6 lg:pt-20">
             {/* Hero */}
-            <section className="relative overflow-hidden border-b-2 border-ink">
-                <div className="bg-dots absolute inset-0" aria-hidden="true" />
-                <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1.2fr_1fr] lg:py-24">
-                    <div>
-                        <p className="inline-flex flex-wrap items-center gap-2 rounded-full border-2 border-ink bg-card px-3 py-1 font-mono text-xs">
-                            v{site.version} · MIT licensed · Rust {site.rust}+
-                        </p>
-                        <h1 className="mt-6 text-5xl font-extrabold tracking-tight sm:text-7xl">
-                            Rubigo<span className="text-rust">.</span>
-                        </h1>
-                        <p className="mt-5 max-w-xl text-xl leading-relaxed sm:text-2xl">
-                            A machine-learning framework written from scratch in{" "}
-                            <span className="font-semibold text-rust-dark">
-                                pure Rust
-                            </span>
-                            , with zero dependencies.
-                        </p>
-                        <p className="mt-4 max-w-xl text-muted">
-                            Classic algorithms in the spirit of scikit-learn,
-                            and neural networks with autograd. Everything, from
-                            the linear algebra to the JPEG decoder, is built on
-                            the standard library alone. <em>Rubigo</em> is Latin
-                            for rust.
-                        </p>
-                        <div className="mt-8 max-w-xl">
-                            <InstallCommand
-                                lines={[
-                                    `git clone ${site.repo}`,
-                                    "cd rubigo",
-                                    "cargo run --release -- demo",
-                                ]}
-                            />
-                        </div>
-                        <div className="mt-8 flex flex-wrap gap-4">
-                            <Link
-                                href="/docs/"
-                                className="inline-flex items-center gap-2 rounded-md border-2 border-ink bg-rust px-5 py-3 font-semibold text-paper shadow-block transition hover:-translate-y-0.5"
-                            >
-                                Get started <ArrowRight className="size-4" />
-                            </Link>
-                            <a
-                                href={site.repo}
-                                className="inline-flex items-center gap-2 rounded-md border-2 border-ink bg-card px-5 py-3 font-semibold shadow-block transition hover:-translate-y-0.5"
-                            >
-                                <GitHubIcon className="size-4" /> Star on GitHub
-                            </a>
-                        </div>
-                    </div>
-                    <div className="relative mx-auto grid size-72 place-items-center sm:size-96 lg:size-[26rem]">
-                        <div
-                            className="absolute inset-0 translate-x-3 translate-y-3 rounded-full bg-ink"
-                            aria-hidden="true"
-                        />
-                        <div
-                            className="absolute inset-0 rounded-full border-2 border-ink bg-sand"
-                            aria-hidden="true"
-                        />
-                        <div
-                            className="bg-dots-dark absolute inset-6 rounded-full"
-                            aria-hidden="true"
-                        />
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                            src={asset("/media/logo.svg")}
-                            alt="The Rubigo logo: a white cube on a dark tile, with a small neural network along its inner edges"
-                            width={360}
-                            height={360}
-                            className="relative w-48 drop-shadow-[6px_6px_0_rgba(32,28,25,0.15)] sm:w-60 lg:w-64"
-                        />
-                        <span className="absolute left-0 top-12 -rotate-6 rounded-md border-2 border-ink bg-card px-2.5 py-1 font-mono text-xs shadow-block sm:-left-4">
-                            .fit(&amp;train)?
+            <section className="grid items-center gap-12 lg:grid-cols-[1fr_1.1fr]">
+                <div>
+                    <p className="text-sm font-semibold text-muted">
+                        Machine learning in pure Rust
+                    </p>
+                    <h1 className="mt-4 text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl">
+                        Classic ML and neural networks,{" "}
+                        <span className="block text-muted">
+                            zero dependencies.
                         </span>
-                        <span className="absolute bottom-14 right-0 rotate-3 rounded-md border-2 border-ink bg-rust px-2.5 py-1 font-mono text-xs text-paper shadow-block sm:-right-4">
-                            .predict(x)
-                        </span>
+                    </h1>
+                    <p className="mt-5 max-w-xl text-lg leading-relaxed text-soft">
+                        Classic algorithms in the spirit of scikit-learn, and
+                        neural networks with autograd. Everything, from the
+                        linear algebra to the JPEG decoder, is built on the
+                        standard library alone.
+                    </p>
+                    <div className="mt-7 flex flex-wrap gap-3">
+                        <Link href="/docs/" className="btn btn-primary">
+                            Get started <ArrowRight className="size-4" />
+                        </Link>
+                        <a href={site.repo} className="btn btn-alt">
+                            <GitHubIcon className="size-4" /> Star on GitHub
+                        </a>
                     </div>
+                    <p className="mt-4 text-sm text-muted">
+                        v{site.version} · MIT licensed · Rust {site.rust}+ ·{" "}
+                        <em>Rubigo</em> is Latin for rust
+                    </p>
+                </div>
+                <div className="min-w-0 space-y-8">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                        src={asset("/media/banner.svg")}
+                        alt="Rubigo: machine learning in pure Rust"
+                        width={1280}
+                        height={360}
+                        className="h-auto w-full rounded-2xl shadow-window ring-1 ring-line sm:-rotate-[1.5deg]"
+                    />
+                    <InstallCommand
+                        lines={[
+                            `git clone ${site.repo}`,
+                            "cd rubigo",
+                            "cargo run --release -- demo",
+                        ]}
+                    />
                 </div>
             </section>
 
             {/* Stats */}
-            <section className="border-b-2 border-ink bg-ink text-paper">
-                <dl className="mx-auto grid max-w-7xl grid-cols-2 px-4 sm:px-6 md:grid-cols-4">
-                    {stats.map((stat) => (
-                        <div
-                            key={stat.label}
-                            className="flex flex-col-reverse border-paper/15 py-8 text-center md:border-l md:first:border-l-0"
+            <dl className="panel grid grid-cols-2 md:grid-cols-4">
+                {stats.map((stat) => (
+                    <div
+                        key={stat.label}
+                        className="flex flex-col-reverse border-line py-7 text-center md:border-l md:first:border-l-0"
+                    >
+                        <dt className="mt-1 text-sm text-muted">
+                            {stat.label}
+                        </dt>
+                        <dd className="text-4xl font-bold tracking-tight">
+                            {stat.value}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+
+            {/* The pattern */}
+            <section>
+                <SectionHeading title="How it works">
+                    Every algorithm follows the same three steps.
+                </SectionHeading>
+                <div className="grid gap-4 md:grid-cols-3">
+                    {pattern.map((step, i) => (
+                        <Link
+                            key={step.title}
+                            href={step.href}
+                            className="panel p-6"
                         >
-                            <dt className="mt-1 text-sm text-paper/70">
-                                {stat.label}
-                            </dt>
-                            <dd className="font-mono text-4xl font-bold text-rust-light">
-                                {stat.value}
-                            </dd>
-                        </div>
+                            <Index value={i + 1} />
+                            <h3 className="mt-3.5 font-semibold">
+                                {step.title}
+                            </h3>
+                            <p className="mt-1.5 text-[0.95rem] leading-relaxed text-soft">
+                                {step.body}
+                            </p>
+                        </Link>
                     ))}
-                </dl>
+                </div>
             </section>
 
             {/* Features */}
-            <section
-                id="features"
-                className="mx-auto max-w-7xl scroll-mt-16 px-4 py-20 sm:px-6"
-            >
-                <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-                    Thirteen crates, one pattern.
-                </h2>
-                <p className="mt-3 max-w-2xl text-muted">
-                    Every algorithm is configured with chained hyperparameters,
-                    checked, fitted, then used to predict. Use the umbrella{" "}
-                    <code className="font-mono text-ink">rubigo</code> crate, or
-                    pick only the families you need.
-                </p>
-                <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <section id="features">
+                <SectionHeading title="What you get">
+                    Use the umbrella{" "}
+                    <code className="font-mono text-[0.9em] text-ink">
+                        rubigo
+                    </code>{" "}
+                    crate, or pick only the families you need.
+                </SectionHeading>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {features.map((feature) => (
                         <Link
                             key={feature.title}
                             href={feature.href}
-                            className="group rounded-xl border-2 border-ink bg-card p-6 shadow-block transition hover:-translate-y-1"
+                            className="panel p-6"
                         >
-                            <div className="flex items-center gap-3">
-                                <span className="grid size-10 place-items-center rounded-lg border-2 border-ink bg-sand">
-                                    <feature.icon className="size-5 text-rust-dark" />
-                                </span>
-                                <div>
-                                    <h3 className="font-bold group-hover:text-rust-dark">
-                                        {feature.title}
-                                    </h3>
-                                    <p className="font-mono text-xs text-muted">
-                                        {feature.crate}
-                                    </p>
-                                </div>
-                            </div>
-                            <p className="mt-4 text-sm leading-relaxed">
+                            <span className="grid size-10 place-items-center rounded-[0.65rem] bg-chip">
+                                <feature.icon className="size-5" />
+                            </span>
+                            <h3 className="mt-3.5 font-semibold">
+                                {feature.title}
+                            </h3>
+                            <p className="font-mono text-xs text-muted">
+                                {feature.crate}
+                            </p>
+                            <p className="mt-2 text-[0.95rem] leading-relaxed text-soft">
                                 {feature.body}
                             </p>
                         </Link>
@@ -272,80 +323,52 @@ export default function Home() {
             </section>
 
             {/* Code */}
-            <section
-                id="code"
-                className="scroll-mt-16 border-y-2 border-ink bg-sand"
-            >
-                <div className="mx-auto grid max-w-7xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-[1fr_1.6fr]">
-                    <div>
-                        <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-                            Configure, fit, predict.
-                        </h2>
-                        <p className="mt-4 text-muted">
-                            Hyperparameters live in their own type and are
-                            validated before any work is done, so{" "}
-                            <code className="font-mono text-ink">
-                                Svc::params().c(-1.0)
-                            </code>{" "}
-                            is an error, not a silent mistake. A fitted model
-                            never changes, and every model is reproducible from
-                            its seed.
-                        </p>
-                        <ul className="mt-6 space-y-3 text-sm">
-                            {[
-                                "Pipelines keep preprocessing inside cross-validation, so no statistics leak.",
-                                "Defaults follow scikit-learn, so results are comparable.",
-                                "Parallel forests and training give identical results on any thread count.",
-                            ].map((point) => (
-                                <li key={point} className="flex gap-3">
-                                    <ShieldCheck className="mt-0.5 size-4 shrink-0 text-rust-dark" />
-                                    {point}
-                                </li>
-                            ))}
-                        </ul>
-                        <Link
-                            href="/docs/quick-start/"
-                            className="mt-8 inline-flex items-center gap-2 font-semibold text-rust-dark hover:underline"
-                        >
-                            Read the quick start{" "}
-                            <ArrowRight className="size-4" />
-                        </Link>
-                    </div>
-                    <div className="min-w-0">
-                        <CodeTabs
-                            tabs={[
-                                { label: "Classic ML", content: <Classic /> },
-                                { label: "Autograd", content: <Autograd /> },
-                                { label: "CLI", content: <Cli /> },
-                                { label: "Vision", content: <Vision /> },
-                            ]}
-                        />
-                    </div>
+            <section id="code">
+                <SectionHeading title="Configure, fit, predict">
+                    The same few calls, from a linear model to a neural
+                    network.
+                </SectionHeading>
+                <div className="mx-auto max-w-4xl">
+                    <CodeTabs
+                        tabs={[
+                            { label: "Classic ML", content: <Classic /> },
+                            { label: "Autograd", content: <Autograd /> },
+                            { label: "CLI", content: <Cli /> },
+                            { label: "Vision", content: <Vision /> },
+                        ]}
+                    />
                 </div>
             </section>
 
-            {/* Closing call to action */}
-            <section className="mx-auto max-w-7xl px-4 py-20 text-center sm:px-6">
-                <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-                    Clone it, fit it, read it.
-                </h2>
-                <p className="mx-auto mt-4 max-w-2xl text-muted">
-                    No dependencies means nothing is hidden: every solver,
-                    decoder and gradient is plain, readable Rust you can step
-                    through.
-                </p>
-                <div className="mt-8 flex flex-wrap justify-center gap-4">
+            {/* Getting started */}
+            <section>
+                <SectionHeading title="Getting started">
+                    From a clone to a ranked list of models in a few minutes.
+                </SectionHeading>
+                <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {steps.map((step, i) => (
+                        <li key={step.title} className="grid">
+                            <Link href={step.href} className="panel p-5">
+                                <Index value={i + 1} />
+                                <h3 className="mt-3.5 font-semibold">
+                                    {step.title}
+                                </h3>
+                                <p className="mt-1.5 text-[0.95rem] leading-relaxed text-soft">
+                                    {step.body}
+                                </p>
+                            </Link>
+                        </li>
+                    ))}
+                </ol>
+                <div className="mt-10 flex flex-wrap justify-center gap-3">
                     <Link
                         href="/docs/installation/"
-                        className="inline-flex items-center gap-2 rounded-md border-2 border-ink bg-rust px-5 py-3 font-semibold text-paper shadow-block transition hover:-translate-y-0.5"
+                        className="btn btn-primary"
                     >
                         Install Rubigo <ArrowRight className="size-4" />
                     </Link>
-                    <Link
-                        href="/docs/architecture/"
-                        className="inline-flex items-center gap-2 rounded-md border-2 border-ink bg-card px-5 py-3 font-semibold shadow-block transition hover:-translate-y-0.5"
-                    >
-                        How it works
+                    <Link href="/docs/" className="btn btn-alt">
+                        Read the docs
                     </Link>
                 </div>
             </section>
