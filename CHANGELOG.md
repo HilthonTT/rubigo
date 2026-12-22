@@ -112,6 +112,8 @@ All notable changes to this project are documented here. The format follows
 - `Predictor` has a new required method, `logit_gradient`, used by the heat maps.
 
 ### Fixed
+- Rendered decision trees show small thresholds (`2.5e-7`) instead of `0`, and
+  `ConfusionMatrix::render` widens its columns so that long class names do not run together.
 - **CSV:** quoted fields may contain line breaks (`to_csv_string` already wrote them, but
   `Csv::parse` could not read them back). A `"` in the middle of a field (`5" pipe`) is an
   ordinary character, a quote that is never closed is an error, and written cells that start

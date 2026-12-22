@@ -137,25 +137,32 @@ impl ConfusionMatrix {
 
     pub fn render(&self, labels: &[String]) -> String {
         let name = |i: usize| labels.get(i).map_or_else(|| i.to_string(), |s| s.clone());
-        let mut out = format!("{:<20}", "actual \\ predicted");
+        let longest = (0..self.classes)
+            .map(|i| name(i).chars().count())
+            .max()
+            .unwrap_or(0);
+        // Wide enough that long class names do not run together.
+        let (first, width) = (20.max(longest + 2), 8.max(longest + 2));
+        let percent = width - 1;
+        let mut out = format!("{:<first$}", "actual \\ predicted");
         for p in 0..self.classes {
-            out += &format!("{:>8}", name(p));
+            out += &format!("{:>width$}", name(p));
         }
         out += &format!("{:>10}\n", "recall");
         for a in 0..self.classes {
-            out += &format!("{:<20}", name(a));
+            out += &format!("{:<first$}", name(a));
             for p in 0..self.classes {
-                out += &format!("{:>8}", self.count(a, p));
+                out += &format!("{:>width$}", self.count(a, p));
             }
             out += &format!("{:>9.1}%\n", self.recall(a) * 100.0);
         }
-        out += &format!("{:<20}", "precision");
+        out += &format!("{:<first$}", "precision");
         for p in 0..self.classes {
-            out += &format!("{:>7.1}%", self.precision(p) * 100.0);
+            out += &format!("{:>percent$.1}%", self.precision(p) * 100.0);
         }
-        out += &format!("\n{:<20}", "f1");
+        out += &format!("\n{:<first$}", "f1");
         for c in 0..self.classes {
-            out += &format!("{:>7.1}%", self.f1_score(c) * 100.0);
+            out += &format!("{:>percent$.1}%", self.f1_score(c) * 100.0);
         }
         out += &format!(
             "\n\naccuracy: {:.2}% ({} / {})\n",
@@ -499,5 +506,20 @@ mod tests {
         let actual = [0.1; 3];
         assert_eq!(r2_score(&actual, &actual), 1.0);
         assert_eq!(r2_score(&actual, &[0.2; 3]), 0.0);
+    }
+
+    #[test]
+    fn long_class_names_do_not_run_together() {
+        let mut cm = ConfusionMatrix::new(2);
+        cm.record(0, 0);
+        cm.record(1, 1);
+        let text = cm.render(&["automobile".into(), "a very long class name".into()]);
+        let mut lines = text.lines();
+        let header = lines.next().unwrap();
+        assert!(header.contains(" automobile "), "{header}");
+        assert!(header.contains(" a very long class name "), "{header}");
+        for line in lines.take(2) {
+            assert_eq!(line.chars().count(), header.chars().count(), "{line}");
+        }
     }
 }

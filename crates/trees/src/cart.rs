@@ -442,7 +442,14 @@ impl Tree {
     }
 }
 
+/// Four decimals, or four significant digits for values too small for that to show.
 fn format_threshold(t: f64) -> String {
+    if t != 0.0 && t.abs() < 1e-3 {
+        let s = format!("{t:.3e}");
+        let (digits, exponent) = s.split_once('e').unwrap_or((&s, "0"));
+        let digits = digits.trim_end_matches('0').trim_end_matches('.');
+        return format!("{digits}e{exponent}");
+    }
     let s = format!("{t:.4}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
     if s == "-0" { "0".into() } else { s.into() }
@@ -730,5 +737,14 @@ mod tests {
         let mut value = Vec::new();
         var.push_value(&var.stats(&all), &mut value);
         assert_eq!(value, vec![4.0]);
+    }
+
+    #[test]
+    fn small_thresholds_are_not_rounded_to_zero() {
+        assert_eq!(format_threshold(2.5e-7), "2.5e-7");
+        assert_eq!(format_threshold(-1.23456e-5), "-1.235e-5");
+        assert_eq!(format_threshold(0.0), "0");
+        assert_eq!(format_threshold(1.25), "1.25");
+        assert_eq!(format_threshold(-3.0), "-3");
     }
 }
