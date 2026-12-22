@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -50,10 +51,10 @@ pub fn run(opts: &Options) -> AppResult {
         test_time_augmentation: opts.flag("tta"),
     };
     let saliency = Saliency::default();
-    if json {
-        println!("[");
-    }
-    for (i, path) in opts.positional.iter().enumerate() {
+    // JSON is printed at the end, so an unreadable image cannot leave half an array behind.
+    let mut json_items = Vec::new();
+    let mut heat_maps = HashSet::new();
+    for path in &opts.positional {
         let image = RgbImage::load(path)?;
         let probabilities = preprocessor.predict(model.as_ref(), &image);
 
@@ -66,7 +67,7 @@ pub fn run(opts: &Options) -> AppResult {
             .collect();
         let heat_map = match &explain {
             Some(out) => {
-                let target = heat_map_path(out, path, several || out.is_dir());
+                let target = heat_map_path(out, path, several || out.is_dir(), &mut heat_maps);
                 let map = saliency.heat_map(model.as_ref(), &preprocessor, &image, ranked[0].0);
                 let rendered = map.render(&preprocessor.thumbnail(&image), HEAT_MAP_SCALE);
                 rendered.save(&target)?;
@@ -81,18 +82,13 @@ pub fn run(opts: &Options) -> AppResult {
             heat_map: heat_map.as_deref(),
         };
         if json {
-            let separator = if i + 1 < opts.positional.len() {
-                ","
-            } else {
-                ""
-            };
-            println!("  {}{separator}", prediction.to_json());
+            json_items.push(format!("  {}", prediction.to_json()));
         } else {
             prediction.print();
         }
     }
     if json {
-        println!("]");
+        println!("[\n{}\n]", json_items.join(",\n"));
     }
     Ok(())
 }
@@ -169,14 +165,27 @@ fn json_string(text: &str) -> String {
     out
 }
 
-fn heat_map_path(out: &Path, image: &str, in_directory: bool) -> PathBuf {
+/// Where the heat map of `image` goes. In a folder it is named after the image, plus a number
+/// if a map in `used` already has that name (`a/cat.png` and `b/cat.png`).
+fn heat_map_path(
+    out: &Path,
+    image: &str,
+    in_directory: bool,
+    used: &mut HashSet<PathBuf>,
+) -> PathBuf {
     if !in_directory {
         return out.to_path_buf();
     }
     let stem = Path::new(image)
         .file_stem()
         .map_or_else(|| "image".into(), |s| s.to_string_lossy());
-    out.join(format!("{stem}-heatmap.png"))
+    let mut target = out.join(format!("{stem}-heatmap.png"));
+    let mut number = 2;
+    while !used.insert(target.clone()) {
+        target = out.join(format!("{stem}-{number}-heatmap.png"));
+        number += 1;
+    }
+    target
 }
 
 fn has_image_extension(path: &Path) -> bool {
@@ -219,6 +228,9 @@ mod tests {
 
     #[test]
     fn names_heat_maps_after_the_image() {
+        let heat_map_path = |out: &Path, image: &str, in_directory: bool| {
+            super::heat_map_path(out, image, in_directory, &mut HashSet::new())
+        };
         assert_eq!(
             heat_map_path(Path::new("maps"), "photos/cat.ppm", true),
             Path::new("maps").join("cat-heatmap.png")
@@ -239,5 +251,17 @@ mod tests {
         assert!(has_image_extension(Path::new("map.PPM")));
         assert!(!has_image_extension(Path::new("map.jpg")));
         assert!(!has_image_extension(Path::new("map")));
+    }
+
+    #[test]
+    fn images_with_the_same_name_get_their_own_heat_maps() {
+        let mut used = HashSet::new();
+        let names: Vec<PathBuf> = ["a/cat.png", "b/cat.png", "cat.jpg", "dog.png"]
+            .iter()
+            .map(|image| heat_map_path(Path::new("maps"), image, true, &mut used))
+            .collect();
+        let expected = ["cat", "cat-2", "cat-3", "dog"]
+            .map(|stem| Path::new("maps").join(format!("{stem}-heatmap.png")));
+        assert_eq!(names, expected);
     }
 }

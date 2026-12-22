@@ -10,6 +10,7 @@ use crate::args::Options;
 
 pub fn run(opts: &Options) -> AppResult {
     opts.allow(&["model"])?;
+    opts.no_positional()?;
     let spec = opts.string("model", DEFAULT_MODEL_PATH);
     let paths: Vec<PathBuf> = spec.split(',').map(|p| PathBuf::from(p.trim())).collect();
     if paths.iter().all(|p| !p.exists()) {

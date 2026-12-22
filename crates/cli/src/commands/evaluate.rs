@@ -6,6 +6,7 @@ use crate::args::Options;
 
 pub fn run(opts: &Options) -> AppResult {
     opts.allow(&["data", "dataset", "model", "threads", "tta"])?;
+    opts.no_positional()?;
     let model = load_predictor(opts)?;
     let (kind, data_dir) = dataset(opts, DatasetKind::detect(model.labels()))?;
     let test_set = kind.load(&data_dir, Split::Test)?;

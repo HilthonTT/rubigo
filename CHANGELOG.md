@@ -112,6 +112,10 @@ All notable changes to this project are documented here. The format follows
 - `Predictor` has a new required method, `logit_gradient`, used by the heat maps.
 
 ### Fixed
+- `predict --explain DIR` numbers the heat maps of images that share a file name instead of
+  overwriting them, and `predict --json` prints nothing instead of half an array when an image
+  cannot be read.
+- Commands that take no positional arguments reject them (`rubigo demo svm` ran every model).
 - `train --width` is limited to 4096 instead of panicking on larger values, and `expand` rejects
   shifts as large as the image and non-finite angles.
 - Model files with extra bytes after the last layer are rejected.
@@ -132,7 +136,7 @@ All notable changes to this project are documented here. The format follows
 - `r2_score` of constant targets, and `Gamma::Scale` on constant records, no longer divide by a
   rounding error.
 - `ElasticNet::converged` could be `true` far from the optimum without an L1 penalty.
-- `grid_search` ranks a NaN score last instead of first.
+- `grid_search`, `rubigo fit` and `rubigo demo` rank a NaN score last instead of first.
 - `Distance::Minkowski` no longer overflows or collapses to 0 for large exponents,
   `Distance::Cosine` is never negative, and `minkowski:inf` is rejected when parsed.
 - `AgglomerativeClustering` returns an error instead of panicking when distances overflow.

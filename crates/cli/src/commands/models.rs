@@ -248,10 +248,10 @@ pub fn compare<T>(
             }
         })
         .collect();
-    let score = |o: &Outcome| {
-        o.result
-            .as_ref()
-            .map_or(f64::NEG_INFINITY, CrossValidation::mean)
+    // A NaN mean ranks with the failures: `total_cmp` would put it above every score.
+    let score = |o: &Outcome| match o.result.as_ref().map(CrossValidation::mean) {
+        Ok(mean) if !mean.is_nan() => mean,
+        _ => f64::NEG_INFINITY,
     };
     outcomes.sort_by(|a, b| score(b).total_cmp(&score(a)));
     outcomes
@@ -328,5 +328,29 @@ mod tests {
             let cv = (model.run)(&data, 3, 1).unwrap_or_else(|e| panic!("{}: {e}", model.name));
             assert!(cv.mean() > 0.5, "{}: {}", model.name, cv.mean());
         }
+    }
+
+    #[test]
+    fn nan_scores_rank_below_real_ones() {
+        fn run(score: f64) -> Result<CrossValidation> {
+            Ok(CrossValidation {
+                scores: vec![score],
+            })
+        }
+        let models = [
+            Model::<usize> {
+                name: "nan",
+                description: "",
+                run: |_, _, _| run(f64::NAN),
+            },
+            Model {
+                name: "poor",
+                description: "",
+                run: |_, _, _| run(-5.0),
+            },
+        ];
+        let data = Dataset::new(rubigo::Matrix::zeros(2, 1), vec![0, 1]);
+        let ranked = compare(&models.iter().collect::<Vec<_>>(), &data, 2, 1);
+        assert_eq!(ranked[0].name, "poor");
     }
 }

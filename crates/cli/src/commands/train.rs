@@ -52,6 +52,7 @@ pub fn run(opts: &Options) -> AppResult {
         "val",
         "log",
     ])?;
+    opts.no_positional()?;
     let (kind, data_dir) = dataset(opts, DatasetKind::Animals)?;
     let model_path = opts.path("model", DEFAULT_MODEL_PATH);
     let defaults = TrainConfig::default();

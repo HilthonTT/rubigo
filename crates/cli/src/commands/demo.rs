@@ -8,6 +8,7 @@ use crate::args::Options;
 
 pub fn run(opts: &Options) -> AppResult {
     opts.allow(&["model", "folds", "seed", "samples"])?;
+    opts.no_positional()?;
     let folds: usize = opts.get("folds", 5)?;
     let seed: u64 = opts.get("seed", 42)?;
     let n: usize = opts.get("samples", 400)?;

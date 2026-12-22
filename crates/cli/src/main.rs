@@ -161,7 +161,7 @@ fn run(args: &[String]) -> commands::AppResult {
                 "fit" => commands::fit::run(&opts),
                 "cluster" => commands::cluster::run(&opts),
                 "demo" => commands::demo::run(&opts),
-                _ => commands::fit::list_models(),
+                _ => commands::fit::list_models(&opts),
             }
         }
         c if is_help(c) => {

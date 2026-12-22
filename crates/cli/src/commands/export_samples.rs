@@ -9,6 +9,7 @@ use crate::args::Options;
 
 pub fn run(opts: &Options) -> AppResult {
     opts.allow(&["data", "dataset", "out", "count", "scale", "format"])?;
+    opts.no_positional()?;
     let (kind, data_dir) = dataset(opts, DatasetKind::Animals)?;
     let test_set = kind.load(&data_dir, Split::Test)?;
     let out_dir = opts.path("out", "samples");

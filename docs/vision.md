@@ -58,7 +58,8 @@ cargo run --release -- vision predict photos/*.png --explain heatmaps/    # one 
 
 `--explain` writes a 256×256 heat map of the predicted class as a PNG (or a PPM if the file
 name ends in `.ppm`): the 32×32 image the network actually sees, with the pixels that pushed
-it towards its answer glowing orange to yellow.
+it towards its answer glowing orange to yellow. Images with the same name in different folders
+get numbered files (`cat-heatmap.png`, `cat-2-heatmap.png`).
 
 ![Test images (top) and their heat maps (bottom)](../assets/heatmaps.png)
 

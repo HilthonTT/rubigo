@@ -76,6 +76,14 @@ impl Options {
         }
     }
 
+    /// Rejects positional arguments, for commands that take none, instead of ignoring them.
+    pub fn no_positional(&self) -> Result<(), String> {
+        match self.positional.first() {
+            Some(arg) => Err(format!("unexpected argument `{arg}` for this command")),
+            None => Ok(()),
+        }
+    }
+
     pub fn flag(&self, key: &str) -> bool {
         self.named.contains_key(key)
     }
@@ -149,5 +157,12 @@ mod tests {
         assert!(!parse(&["--resume=no"]).flag("resume"));
         let words: Vec<String> = ["--json=maybe"].iter().map(|s| s.to_string()).collect();
         assert!(Options::parse(&words).is_err());
+    }
+
+    #[test]
+    fn commands_without_positionals_reject_them() {
+        assert!(parse(&["--epochs", "5"]).no_positional().is_ok());
+        let err = parse(&["svm", "--folds", "5"]).no_positional().unwrap_err();
+        assert!(err.contains("`svm`"), "{err}");
     }
 }

@@ -106,7 +106,9 @@ pub fn report(outcomes: Vec<models::Outcome>, metric: &str, percent: bool) {
     }
 }
 
-pub fn list_models() -> AppResult {
+pub fn list_models(opts: &Options) -> AppResult {
+    opts.allow(&[])?;
+    opts.no_positional()?;
     println!("Classification (rubigo fit … --model <NAME>):");
     for m in CLASSIFIERS {
         println!("  {:<18}{}", m.name, m.description);

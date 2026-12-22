@@ -11,6 +11,7 @@ pub fn run(opts: &Options) -> AppResult {
     opts.allow(&[
         "data", "dataset", "out", "shift", "rotate", "no-flip", "seed",
     ])?;
+    opts.no_positional()?;
     let (kind, data_dir) = dataset(opts, DatasetKind::Animals)?;
     let out_dir = opts.path("out", kind.default_expanded_dir());
     let same_dir = match (fs::canonicalize(&out_dir), fs::canonicalize(&data_dir)) {
