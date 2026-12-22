@@ -112,6 +112,12 @@ All notable changes to this project are documented here. The format follows
 - `Predictor` has a new required method, `logit_gradient`, used by the heat maps.
 
 ### Fixed
+- **CSV:** quoted fields may contain line breaks (`to_csv_string` already wrote them, but
+  `Csv::parse` could not read them back). A `"` in the middle of a field (`5" pipe`) is an
+  ordinary character, a quote that is never closed is an error, and written cells that start
+  with `#` are quoted so they are not read back as comments. A headerless file whose first
+  row had a missing value lost that row, and an empty class label became a class of its own;
+  both now report the missing value.
 - `linalg::lstsq`, `determinant`, `inverse` and `solve` (and so `LinearRegression`) no longer
   call a matrix singular only because its rows or columns differ widely in scale.
 - `Matrix::column_means` is exact for constant columns. With many rows, `StandardScaler` took

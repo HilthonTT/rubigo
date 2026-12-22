@@ -15,7 +15,8 @@ Run it with `cargo run --release -- <COMMAND>`, or install it with
 
 ## CSV files
 
-The delimiter (`,`, `;` or tab) and a header row are detected; fields may be quoted. Every
+The delimiter (`,`, `;` or tab) and a header row are detected; fields may be quoted, and
+quoted fields may contain line breaks. A missing value is reported as an error. Every
 column except the target must be numeric. The target can be text (`setosa`, `spam`, …).
 
 ## `fit`

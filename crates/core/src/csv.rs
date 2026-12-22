@@ -27,43 +27,44 @@ pub struct Csv {
 impl Csv {
     /// Reads a file. The format is taken from the first line that is not blank or a
     /// `#` comment: the delimiter is `;` or a tab if that line contains one and no comma
-    /// (outside quotes), otherwise `,`. A first line with any non-numeric cell is a header.
+    /// (outside quotes), otherwise `,`. A first line with any cell that is neither empty nor
+    /// a number is a header.
     pub fn read(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
         let text = std::fs::read_to_string(path)
             .map_err(|e| Error::parse(format!("cannot read {}: {e}", path.display())))?;
         let text = strip_bom(&text);
-        let first = text.lines().find(|l| !is_skipped(l)).unwrap_or("");
-        let unquoted = unquoted_chars(first);
-        let delimiter = if unquoted.contains(',') {
-            b','
-        } else if unquoted.contains(';') {
-            b';'
-        } else if unquoted.contains('\t') {
-            b'\t'
-        } else {
-            b','
+        let used = match Records::new(text, |c| matches!(c, ',' | ';' | '\t')).next() {
+            Some(record) => record?.delimiters,
+            None => String::new(),
         };
-        let has_header = split_line(first, delimiter)
-            .iter()
-            .any(|c| c.trim().parse::<f64>().is_err());
+        let delimiter = (*b",;\t")
+            .into_iter()
+            .find(|&d| used.contains(d as char))
+            .unwrap_or(b',');
+        let has_header = match Records::new(text, |c| c == delimiter as char).next() {
+            Some(record) => record?
+                .cells
+                .iter()
+                .any(|c| !c.is_empty() && c.parse::<f64>().is_err()),
+            None => false,
+        };
         Self::parse(text, delimiter, has_header)
     }
 
-    /// Parses CSV text. Fields may be quoted with `"` (a doubled `""` is a quote); blank
-    /// lines and lines starting with `#` are skipped.
+    /// Parses CSV text. Fields may be quoted with `"` (a doubled `""` is a quote), and quoted
+    /// fields may contain line breaks. A `"` after other text in a field is an ordinary
+    /// character. Spaces around fields, blank lines and lines starting with `#` are skipped.
+    ///
+    /// # Errors
+    ///
+    /// Rows with different numbers of fields, or a quote that is never closed.
     pub fn parse(text: &str, delimiter: u8, has_header: bool) -> Result<Self> {
         let mut header = Vec::new();
         let mut rows = Vec::new();
         let mut lines = Vec::new();
-        for (number, line) in strip_bom(text).lines().enumerate().map(|(i, l)| (i + 1, l)) {
-            if is_skipped(line) {
-                continue;
-            }
-            let cells: Vec<String> = split_line(line, delimiter)
-                .into_iter()
-                .map(|c| c.trim().to_string())
-                .collect();
+        for record in Records::new(strip_bom(text), |c| c == delimiter as char) {
+            let Record { cells, line, .. } = record?;
             if has_header && header.is_empty() {
                 header = cells;
                 continue;
@@ -75,12 +76,12 @@ impl Csv {
             };
             if cells.len() != width {
                 return Err(Error::parse(format!(
-                    "line {number}: {} fields, expected {width}",
+                    "line {line}: {} fields, expected {width}",
                     cells.len()
                 )));
             }
             rows.push(cells);
-            lines.push(number);
+            lines.push(line);
         }
         if header.is_empty() {
             let width = rows.first().map_or(0, Vec::len);
@@ -164,11 +165,15 @@ impl Csv {
     }
 
     /// A classification dataset whose target is `target`. Class labels can be any text;
-    /// they are numbered in sorted order and kept as the target names.
+    /// they are numbered in sorted order and kept as the target names. An empty label is a
+    /// missing value, which is an error.
     pub fn classification(&self, target: Option<&str>) -> Result<Dataset<usize>> {
         let t = self.column_index(target)?;
         let mut classes = BTreeMap::new();
-        for row in &self.rows {
+        for (row, line) in self.rows.iter().zip(&self.lines) {
+            if row[t].is_empty() {
+                return Err(missing_value(*line, &self.header[t]));
+            }
             classes.entry(row[t].clone()).or_insert(0usize);
         }
         // Numeric labels sort numerically ("2" before "10"), others alphabetically.
@@ -194,15 +199,17 @@ impl Csv {
 
 fn parse_number(cell: &str, line: usize, column: &str) -> Result<f64> {
     if cell.is_empty() {
-        return Err(Error::parse(format!(
-            "line {line}: missing value in column `{column}`"
-        )));
+        return Err(missing_value(line, column));
     }
     cell.parse::<f64>().map_err(|_| {
         Error::parse(format!(
             "line {line}: `{cell}` in column `{column}` is not a number"
         ))
     })
+}
+
+fn missing_value(line: usize, column: &str) -> Error {
+    Error::parse(format!("line {line}: missing value in column `{column}`"))
 }
 
 /// Drops a UTF-8 byte order mark, which spreadsheet programs often write.
@@ -215,47 +222,107 @@ fn is_skipped(line: &str) -> bool {
     line.trim().is_empty() || line.starts_with('#')
 }
 
-/// The characters of `line` that are outside `"` quotes.
-fn unquoted_chars(line: &str) -> String {
-    let mut quoted = false;
-    line.chars()
-        .filter(|&c| {
-            if c == '"' {
-                quoted = !quoted;
-            }
-            !quoted && c != '"'
-        })
-        .collect()
-}
-
-/// Quotes a cell when it contains a delimiter, a quote or a line break.
+/// Quotes a cell when it contains a delimiter, a quote or a line break, or starts with a
+/// `#`, which would turn its line into a comment.
 fn quote_cell(cell: &str) -> String {
-    if cell.contains([',', ';', '\t', '"', '\n', '\r']) {
+    if cell.starts_with('#') || cell.contains([',', ';', '\t', '"', '\n', '\r']) {
         format!("\"{}\"", cell.replace('"', "\"\""))
     } else {
         cell.to_string()
     }
 }
 
-fn split_line(line: &str, delimiter: u8) -> Vec<String> {
-    let delimiter = delimiter as char;
-    let mut cells = Vec::new();
-    let mut cell = String::new();
-    let mut quoted = false;
-    let mut chars = line.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '"' if quoted && chars.peek() == Some(&'"') => {
-                cell.push('"');
-                chars.next();
-            }
-            '"' => quoted = !quoted,
-            c if c == delimiter && !quoted => cells.push(std::mem::take(&mut cell)),
-            c => cell.push(c),
+/// One row of a CSV file, which spans several lines when a quoted cell contains line breaks.
+struct Record {
+    /// The cells, without surrounding whitespace.
+    cells: Vec<String>,
+    /// The line the row starts on, counting from 1.
+    line: usize,
+    /// The delimiters found between the cells.
+    delimiters: String,
+}
+
+/// Splits CSV text into rows, skipping blank lines and comments.
+struct Records<'a, F> {
+    rest: &'a str,
+    /// The line `rest` starts on.
+    line: usize,
+    is_delimiter: F,
+}
+
+impl<'a, F: Fn(char) -> bool> Records<'a, F> {
+    fn new(text: &'a str, is_delimiter: F) -> Self {
+        Self {
+            rest: text,
+            line: 1,
+            is_delimiter,
         }
     }
-    cells.push(cell);
-    cells
+}
+
+impl<F: Fn(char) -> bool> Iterator for Records<'_, F> {
+    type Item = Result<Record>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        while !self.rest.is_empty() {
+            let end = self.rest.find('\n').map_or(self.rest.len(), |i| i + 1);
+            if !is_skipped(&self.rest[..end]) {
+                break;
+            }
+            self.rest = &self.rest[end..];
+            self.line += 1;
+        }
+        if self.rest.is_empty() {
+            return None;
+        }
+
+        let start = self.line;
+        let (mut cells, mut delimiters) = (Vec::new(), String::new());
+        let mut cell = String::new();
+        // A cell is quoted only if the quote is the first thing in it: 5" is five inches.
+        let (mut in_quotes, mut was_quoted, mut opened) = (false, false, start);
+        let mut end = self.rest.len();
+        let mut chars = self.rest.char_indices().peekable();
+        while let Some((i, c)) = chars.next() {
+            if in_quotes {
+                match c {
+                    '"' if chars.next_if(|&(_, next)| next == '"').is_some() => cell.push('"'),
+                    '"' => in_quotes = false,
+                    c => {
+                        self.line += usize::from(c == '\n');
+                        cell.push(c);
+                    }
+                }
+            } else if c == '"' && !was_quoted && cell.trim().is_empty() {
+                (in_quotes, was_quoted, opened) = (true, true, self.line);
+                cell.clear();
+            } else if c == '\n' {
+                end = i + 1;
+                break;
+            } else if (self.is_delimiter)(c) {
+                delimiters.push(c);
+                cells.push(cell.trim().to_string());
+                cell.clear();
+                was_quoted = false;
+            } else {
+                cell.push(c);
+            }
+        }
+        if in_quotes {
+            self.rest = "";
+            return Some(Err(Error::parse(format!(
+                "line {opened}: the quote opened here is never closed"
+            ))));
+        }
+        cells.push(cell.trim().to_string());
+        self.rest = &self.rest[end..];
+        self.line += 1;
+        Some(Ok(Record {
+            cells,
+            line: start,
+            delimiters,
+        }))
+    }
 }
 
 /// Writes records (and optionally a target column) as CSV text.
@@ -354,5 +421,57 @@ mod tests {
         let err = csv.regression(None).unwrap_err().to_string();
         assert!(err.contains("line 3"), "{err}");
         assert!(Csv::parse("a,b\n1,2,3\n", b',', true).is_err());
+    }
+
+    #[test]
+    fn quoted_cells_may_contain_line_breaks() {
+        let targets = ["two\nlines".to_string(), "# no comment".to_string()];
+        let records = Matrix::from_rows(&[[1.0], [2.0]]);
+        let header = ["#x".to_string(), "label".to_string()];
+        let text = to_csv_string(&records, &header, Some(&targets));
+        let csv = Csv::parse(&text, b',', true).unwrap();
+        assert_eq!(csv.header(), header);
+        let d = csv.classification(None).unwrap();
+        assert_eq!(d.target_names(), ["# no comment", "two\nlines"]);
+        assert_eq!(d.targets(), &[1, 0]);
+        // Line numbers after a multi-line cell still refer to the file.
+        let csv = Csv::parse("a,b\n\"x\ny\",1\nz,oops\n", b',', true).unwrap();
+        let err = csv.regression(None).unwrap_err().to_string();
+        assert!(err.contains("line 4"), "{err}");
+        let csv = read_text("multi-line", "\"a\nb\";c\r\n1;2\r\n");
+        assert_eq!(csv.header(), ["a\nb", "c"]);
+        assert_eq!(csv.len(), 1);
+    }
+
+    #[test]
+    fn quotes_inside_a_cell_are_text() {
+        let csv = Csv::parse("1,5\" pipe\n2,6\" pipe\n3, \"7\"\" pipe\"\n", b',', false).unwrap();
+        assert_eq!(csv.len(), 3);
+        let d = csv.classification(None).unwrap();
+        assert_eq!(d.target_names(), ["5\" pipe", "6\" pipe", "7\" pipe"]);
+    }
+
+    #[test]
+    fn unclosed_quotes_are_errors() {
+        let err = Csv::parse("a,b\n1,\"x\n2,y\n", b',', true).unwrap_err();
+        assert!(err.to_string().contains("line 2"), "{err}");
+    }
+
+    #[test]
+    fn a_first_row_with_a_missing_value_is_not_a_header() {
+        let csv = read_text("missing", "1,,3\n4,5,6\n");
+        assert_eq!(csv.len(), 2);
+        let err = csv.unlabeled().unwrap_err().to_string();
+        assert!(err.contains("line 1: missing value"), "{err}");
+        // An unnamed index column is still part of a header.
+        let csv = read_text("index", ",a,b\n0,1,2\n");
+        assert_eq!(csv.header(), ["", "a", "b"]);
+    }
+
+    #[test]
+    fn missing_labels_are_errors() {
+        let csv = Csv::parse("a,b\n1,x\n2,\n", b',', true).unwrap();
+        let err = csv.classification(None).unwrap_err().to_string();
+        assert!(err.contains("line 3: missing value in column `b`"), "{err}");
     }
 }
