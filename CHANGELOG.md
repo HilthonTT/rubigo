@@ -112,6 +112,20 @@ All notable changes to this project are documented here. The format follows
 - `Predictor` has a new required method, `logit_gradient`, used by the heat maps.
 
 ### Fixed
+- `linalg::lstsq`, `determinant`, `inverse` and `solve` (and so `LinearRegression`) no longer
+  call a matrix singular only because its rows or columns differ widely in scale.
+- `Matrix::column_means` is exact for constant columns. With many rows, `StandardScaler` took
+  the rounding error for spread and mapped a constant column to ±1 instead of 0.
+- `Pca` with `whiten(true)` no longer blows up the rounding noise of components without
+  variance, which exist whenever there are no more records than features.
+- `r2_score` of constant targets, and `Gamma::Scale` on constant records, no longer divide by a
+  rounding error.
+- `ElasticNet::converged` could be `true` far from the optimum without an L1 penalty.
+- `grid_search` ranks a NaN score last instead of first.
+- `Distance::Minkowski` no longer overflows or collapses to 0 for large exponents,
+  `Distance::Cosine` is never negative, and `minkowski:inf` is rejected when parsed.
+- `AgglomerativeClustering` returns an error instead of panicking when distances overflow.
+- `Normalizer` (L2) and `clip_gradients` handle values whose squares overflow.
 - A crafted progressive JPEG of repeated refinement scans (about 40 bytes each, thanks to EOB
   runs) made the decoder sweep every block of the image again for each scan: a 180 KB file
   took nearly three minutes to decode. Like libjpeg, the decoder now tracks which bits of each

@@ -19,7 +19,16 @@ impl Norm {
     pub fn of(self, values: &[f64]) -> f64 {
         match self {
             Norm::L1 => values.iter().map(|v| v.abs()).sum(),
-            Norm::L2 => values.iter().map(|v| v * v).sum::<f64>().sqrt(),
+            Norm::L2 => {
+                let sum: f64 = values.iter().map(|v| v * v).sum();
+                let largest = Norm::Max.of(values);
+                if sum.is_normal() || largest == 0.0 || !largest.is_finite() {
+                    return sum.sqrt();
+                }
+                // The squares over- or underflowed: take the largest value out first.
+                let sum: f64 = values.iter().map(|v| (v / largest).powi(2)).sum();
+                largest * sum.sqrt()
+            }
             Norm::Max => values.iter().fold(0.0, |m, v| m.max(v.abs())),
         }
     }
@@ -115,5 +124,14 @@ mod tests {
         assert_eq!(fitted.norm(), Norm::L1);
         let z = fitted.transform(&Matrix::from_rows(&[[1.0, 1.0, 2.0]]));
         assert_eq!(z.row(0), &[0.25, 0.25, 0.5]);
+    }
+
+    #[test]
+    fn l2_handles_values_whose_squares_overflow_or_vanish() {
+        let x = Matrix::from_rows(&[[3e200, 4e200], [3e-200, 4e-200]]);
+        let z = Normalizer::new(Norm::L2).transform(&x);
+        for row in z.iter_rows() {
+            assert!((row[0] - 0.6).abs() < 1e-12 && (row[1] - 0.8).abs() < 1e-12);
+        }
     }
 }

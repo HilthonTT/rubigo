@@ -53,7 +53,7 @@ impl Centred {
             });
         }
         let x_mean = dataset.records().column_means();
-        let y_mean = dataset.targets().iter().sum::<f64>() / n as f64;
+        let y_mean = Matrix::column_vector(dataset.targets()).column_means()[0];
         let x = Matrix::from_fn(n, p, |r, c| dataset.records()[(r, c)] - x_mean[c]);
         let y = dataset.targets().iter().map(|t| t - y_mean).collect();
         Ok(Self {

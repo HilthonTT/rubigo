@@ -95,7 +95,8 @@ impl<T> Fit<T> for AgglomerativeParams {
     /// # Errors
     ///
     /// Invalid hyperparameters, an empty dataset, fewer records than `n_clusters`
-    /// (without a distance threshold) or non-finite values.
+    /// (without a distance threshold), non-finite values, or values so large that the
+    /// distances between them overflow.
     fn fit(&self, dataset: &Dataset<T>) -> Result<AgglomerativeClustering> {
         self.check()?;
         match self.distance_threshold {
@@ -115,6 +116,12 @@ impl<T> Fit<T> for AgglomerativeParams {
             n,
             values: rows.concat(),
         };
+        // The Ward update squares distances and multiplies them by cluster sizes.
+        let limit = (f64::MAX / (4.0 * n as f64)).sqrt();
+        ensure!(
+            condensed.values.iter().all(|&v| v < limit),
+            "the distances between records are too large to cluster; scale the features first"
+        );
         let tree = nn_chain(condensed, self.linkage);
 
         let applied = match self.distance_threshold {
@@ -547,5 +554,14 @@ mod tests {
         ));
         let nan = Dataset::from(Matrix::from_rows(&[[0.0], [f64::NAN]]));
         assert!(AgglomerativeClustering::params().fit(&nan).is_err());
+    }
+
+    #[test]
+    fn overflowing_distances_are_an_error() {
+        let d = Dataset::from(Matrix::from_rows(&[[1e200], [-1e200], [0.0]]));
+        for linkage in LINKAGES {
+            let result = AgglomerativeClustering::params().linkage(linkage).fit(&d);
+            assert!(result.is_err(), "{linkage:?}");
+        }
     }
 }

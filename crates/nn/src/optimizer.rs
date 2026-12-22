@@ -11,12 +11,22 @@ pub trait Optimizer {
 /// them down to exactly `max_norm`. Prevents one bad batch from wrecking the weights.
 /// Returns the norm before clipping.
 pub fn clip_gradients(grads: &mut [Vec<f32>], max_norm: f32) -> f32 {
-    let norm = grads.iter().flatten().map(|g| g * g).sum::<f32>().sqrt();
-    if norm > max_norm && norm > 0.0 {
-        let scale = max_norm / norm;
-        grads.iter_mut().flatten().for_each(|g| *g *= scale);
+    // In f64: an f32 sum of squares overflows from gradients around 1e19, the very case
+    // clipping is for.
+    let norm = grads
+        .iter()
+        .flatten()
+        .map(|&g| f64::from(g) * f64::from(g))
+        .sum::<f64>()
+        .sqrt();
+    if norm > f64::from(max_norm) && norm > 0.0 {
+        let scale = f64::from(max_norm) / norm;
+        grads
+            .iter_mut()
+            .flatten()
+            .for_each(|g| *g = (f64::from(*g) * scale) as f32);
     }
-    norm
+    norm as f32
 }
 
 /// Allocates zeroed per-layer state shaped like `grads`, once.
@@ -248,5 +258,12 @@ mod tests {
         assert!((grads[0][0] - 0.6).abs() < 1e-6 && (grads[1][0] - 0.8).abs() < 1e-6);
         assert_eq!(clip_gradients(&mut grads, 10.0), 1.0);
         assert!((grads[1][0] - 0.8).abs() < 1e-6);
+    }
+
+    #[test]
+    fn clipping_handles_gradients_whose_squares_overflow() {
+        let mut grads = vec![vec![3e30f32, 4e30]];
+        assert_eq!(clip_gradients(&mut grads, 1.0), 5e30);
+        assert!((grads[0][0] - 0.6).abs() < 1e-6 && (grads[0][1] - 0.8).abs() < 1e-6);
     }
 }

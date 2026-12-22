@@ -28,18 +28,26 @@ impl Distance {
                 .zip(b)
                 .map(|(x, y)| (x - y).abs())
                 .fold(0.0, f64::max),
-            Distance::Minkowski(p) => a
-                .iter()
-                .zip(b)
-                .map(|(x, y)| (x - y).abs().powf(p))
-                .sum::<f64>()
-                .powf(1.0 / p),
+            Distance::Minkowski(p) => {
+                // Relative to the largest gap, no power overflows or vanishes, however large p.
+                let largest = Distance::Chebyshev.distance(a, b);
+                if largest == 0.0 || !largest.is_finite() {
+                    return largest;
+                }
+                let sum: f64 = a
+                    .iter()
+                    .zip(b)
+                    .map(|(x, y)| ((x - y).abs() / largest).powf(p))
+                    .sum();
+                largest * sum.powf(1.0 / p)
+            }
             Distance::Cosine => {
                 let norms = dot(a, a).sqrt() * dot(b, b).sqrt();
                 if norms == 0.0 {
                     1.0
                 } else {
-                    1.0 - dot(a, b) / norms
+                    // Rounding can push the cosine of parallel vectors just past 1.
+                    (1.0 - dot(a, b) / norms).clamp(0.0, 2.0)
                 }
             }
         }
@@ -72,10 +80,11 @@ impl std::str::FromStr for Distance {
             "chebyshev" | "linf" => Distance::Chebyshev,
             "cosine" => Distance::Cosine,
             other => match other.strip_prefix("minkowski:").map(str::parse::<f64>) {
-                Some(Ok(p)) if p >= 1.0 => Distance::Minkowski(p),
+                Some(Ok(p)) if p.is_finite() && p >= 1.0 => Distance::Minkowski(p),
                 _ => {
                     return Err(format!(
-                        "unknown distance `{s}` (euclidean, manhattan, chebyshev, cosine, minkowski:<p>)"
+                        "unknown distance `{s}` (euclidean, sqeuclidean, manhattan, chebyshev, cosine, \
+                         minkowski:<p> with a finite p >= 1)"
                     ));
                 }
             },
@@ -100,5 +109,23 @@ mod tests {
             "minkowski:3".parse::<Distance>(),
             Ok(Distance::Minkowski(3.0))
         );
+    }
+
+    #[test]
+    fn minkowski_survives_large_exponents() {
+        let d = Distance::Minkowski(400.0);
+        assert!((d.distance(&[0.0, 0.0], &[0.01, 0.005]) - 0.01).abs() < 1e-9);
+        assert!((d.distance(&[0.0, 0.0], &[100.0, 50.0]) - 100.0).abs() < 1e-9);
+        assert_eq!(d.distance(&[1.0], &[1.0]), 0.0);
+        assert!("minkowski:inf".parse::<Distance>().is_err());
+    }
+
+    #[test]
+    fn cosine_distance_is_never_negative() {
+        for i in 1..200 {
+            let a = [0.1 * i as f64, 0.7, 1.3 / i as f64];
+            let b = a.map(|v| v * 3.0);
+            assert!(Distance::Cosine.distance(&a, &b) >= 0.0);
+        }
     }
 }

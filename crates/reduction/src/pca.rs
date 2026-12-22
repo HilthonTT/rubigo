@@ -149,8 +149,14 @@ impl<T> Fit<T> for PcaParams {
         let max_components = n.min(d);
 
         let (eigenvalues, eigenvectors) = symmetric_eigen(&records.covariance())?;
-        // Rounding can make the eigenvalues of a singular covariance slightly negative.
-        let variances: Vec<f64> = eigenvalues.iter().map(|&v| v.max(0.0)).collect();
+        // The zero eigenvalues of a singular covariance come out as rounding noise of either
+        // sign. Whitening would divide by its square root and blow the noise up.
+        let largest = eigenvalues.iter().copied().fold(0.0, f64::max);
+        let noise = d as f64 * f64::EPSILON * largest;
+        let variances: Vec<f64> = eigenvalues
+            .iter()
+            .map(|&v| if v <= noise { 0.0 } else { v })
+            .collect();
         let total: f64 = variances.iter().sum();
         let ratios: Vec<f64> = variances
             .iter()
@@ -419,5 +425,18 @@ mod tests {
     fn inverse_transform_checks_the_width() {
         let (x, _) = stretched(20, 9);
         fit(Pca::params().n_components(1), &x).inverse_transform(&Matrix::zeros(1, 2));
+    }
+
+    #[test]
+    fn whitening_does_not_amplify_rounding_noise() {
+        // 4 records in 6-D span at most 3 directions, so the 4th component is noise.
+        let mut rng = Rng::new(3);
+        let x = Matrix::from_fn(4, 6, |_, _| rng.normal() as f64);
+        let pca = fit(Pca::params().whiten(true), &x);
+        assert_eq!(pca.explained_variance()[3], 0.0);
+        let z = pca.transform(&x);
+        for r in 0..4 {
+            assert!(z[(r, 3)].abs() < 1e-9, "{}", z[(r, 3)]);
+        }
     }
 }

@@ -58,7 +58,7 @@ where
 }
 
 /// Cross-validates every candidate and returns them with their results, best first
-/// (highest mean score).
+/// (highest mean score). Candidates whose mean score is NaN come last.
 pub fn grid_search<T, P>(
     candidates: Vec<P>,
     dataset: &Dataset<T>,
@@ -73,7 +73,11 @@ where
         .into_iter()
         .map(|p| cross_validate(&p, dataset, k, &score).map(|cv| (p, cv)))
         .collect::<Result<Vec<_>>>()?;
-    results.sort_by(|a, b| b.1.mean().total_cmp(&a.1.mean()));
+    results.sort_by(|a, b| {
+        let (a, b) = (a.1.mean(), b.1.mean());
+        // `total_cmp` alone would rank NaN above every number.
+        a.is_nan().cmp(&b.is_nan()).then(b.total_cmp(&a))
+    });
     Ok(results)
 }
 
@@ -117,5 +121,26 @@ mod tests {
         assert_eq!(cv.scores.len(), 4);
         assert!((cv.mean() - 2.0 / 3.0).abs() < 1e-12);
         assert!(cross_validate(&Majority, &d, 1, |_, _| 0.0).is_err());
+    }
+
+    /// Always predicts the class it is given.
+    struct Always(usize);
+
+    impl Fit<usize> for Always {
+        type Object = MajorityModel;
+        fn fit(&self, _: &Dataset<usize>) -> Result<MajorityModel> {
+            Ok(MajorityModel(self.0))
+        }
+    }
+
+    #[test]
+    fn grid_search_ranks_nan_scores_last() {
+        let d = Dataset::new(Matrix::zeros(4, 1), vec![0; 4]);
+        let ranked = grid_search(vec![Always(0), Always(1), Always(2)], &d, 2, |m, _| {
+            if m.0 == 0 { f64::NAN } else { m.0 as f64 }
+        })
+        .unwrap();
+        let order: Vec<usize> = ranked.iter().map(|(p, _)| p.0).collect();
+        assert_eq!(order, [2, 1, 0]);
     }
 }

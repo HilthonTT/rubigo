@@ -716,4 +716,15 @@ mod tests {
         let scaler = RobustScaler::params().fit(&Dataset::from(data())).unwrap();
         scaler.inverse_transform(&Matrix::zeros(1, 4));
     }
+
+    #[test]
+    fn long_constant_columns_map_to_zero() {
+        // The rounding error of a sum of 100 000 terms must not pass for spread.
+        let x = Matrix::new(100_000, 1, vec![0.1; 100_000]);
+        let scaler = StandardScaler::params()
+            .fit(&Dataset::from(x.clone()))
+            .unwrap();
+        assert_eq!(scaler.scale(), &[1.0]);
+        assert!(scaler.transform(&x).as_slice().iter().all(|&z| z == 0.0));
+    }
 }

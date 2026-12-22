@@ -104,8 +104,9 @@ impl Fit<f64> for ElasticNetParams {
     ///
     /// where `S(z, γ) = sign(z)·max(|z| − γ, 0)` is soft-thresholding. After a pass
     /// whose largest weight change is small relative to the largest weight, the duality
-    /// gap is computed and descent stops once it is below `tol · ‖y‖²`. Running out of iterations is not an
-    /// error: check [`ElasticNet::converged`].
+    /// gap is computed and descent stops once it is below `tol · ‖y‖²`. (Without an L1
+    /// penalty the gap is replaced by how much one more pass could still gain.) Running
+    /// out of iterations is not an error: check [`ElasticNet::converged`].
     ///
     /// # Errors
     ///
@@ -152,7 +153,7 @@ impl Fit<f64> for ElasticNetParams {
             let small_step = max_weight == 0.0 || max_change / max_weight < self.tol;
             if (small_step || n_iter == self.max_iter)
                 // `<=`: a constant target has ‖y‖² = 0 and an optimal gap of exactly 0.
-                && duality_gap(&columns, &data.y, &residual, &w, l1, l2) <= gap_tol
+                && optimality_gap(&columns, &data.y, &residual, &w, l1, l2) <= gap_tol
             {
                 converged = true;
                 break;
@@ -171,6 +172,29 @@ fn dot(a: &[f64], b: &[f64]) -> f64 {
     rubigo_core::matrix::dot(a, b)
 }
 
+/// How far the weights `w` are from optimal: the duality gap, or without an L1 penalty the
+/// decrease in the objective that exact steps along each coordinate would still give.
+fn optimality_gap(columns: &[Vec<f64>], y: &[f64], r: &[f64], w: &[f64], l1: f64, l2: f64) -> f64 {
+    if l1 > 0.0 {
+        return duality_gap(columns, y, r, w, l1, l2);
+    }
+    // With l1 = 0 no rescaling makes the residual dual feasible, so `duality_gap` could come
+    // out negative far from the optimum.
+    columns
+        .iter()
+        .zip(w)
+        .map(|(c, wj)| {
+            let curvature = dot(c, c) + l2;
+            let gradient = dot(c, r) - l2 * wj;
+            if curvature > 0.0 {
+                gradient * gradient / (2.0 * curvature)
+            } else {
+                0.0
+            }
+        })
+        .sum()
+}
+
 /// The duality gap of the (n-scaled) elastic-net problem
 /// `½‖r‖² + l1‖w‖₁ + (l2/2)‖w‖²` at weights `w` with residual `r = y − Xw`.
 ///
@@ -185,11 +209,7 @@ fn duality_gap(columns: &[Vec<f64>], y: &[f64], r: &[f64], w: &[f64], l1: f64, l
     let r_norm2 = dot(r, r);
     let w_norm2 = dot(w, w);
     let w_norm1: f64 = w.iter().map(|x| x.abs()).sum();
-    let scale = if l1 > 0.0 && dual_norm > l1 {
-        l1 / dual_norm
-    } else {
-        1.0
-    };
+    let scale = if dual_norm > l1 { l1 / dual_norm } else { 1.0 };
     0.5 * r_norm2 * (1.0 + scale * scale) + l1 * w_norm1 - scale * dot(r, y)
         + 0.5 * l2 * (1.0 + scale * scale) * w_norm2
 }
@@ -421,5 +441,20 @@ mod tests {
             .fit(&data)
             .unwrap()
             .predict(&Matrix::zeros(1, 1));
+    }
+
+    #[test]
+    fn stopping_early_without_an_l1_penalty_is_not_convergence() {
+        // Strongly correlated features make coordinate descent slow.
+        let x = Matrix::from_fn(20, 2, |r, c| {
+            r as f64 + if c == 1 && r % 2 == 0 { 0.5 } else { 0.0 }
+        });
+        let y = (0..20)
+            .map(|r| if r % 2 == 0 { 1.0 } else { -1.0 })
+            .collect();
+        let d = Dataset::new(x, y);
+        let params = ElasticNet::params().alpha(1e-6).l1_ratio(0.0);
+        assert!(!params.clone().max_iter(1).fit(&d).unwrap().converged());
+        assert!(params.max_iter(1_000_000).fit(&d).unwrap().converged());
     }
 }

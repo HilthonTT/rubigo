@@ -305,6 +305,8 @@ impl Matrix {
         Matrix::new(self.rows, self.cols, data)
     }
 
+    /// The mean of every column. A constant column's mean is exactly its value, so that
+    /// centring it gives zeros rather than rounding noise.
     pub fn column_means(&self) -> Vec<f64> {
         let mut sums = vec![0.0; self.cols];
         for row in self.iter_rows() {
@@ -313,7 +315,12 @@ impl Matrix {
             }
         }
         let n = self.rows.max(1) as f64;
-        sums.iter().map(|s| s / n).collect()
+        self.column_mins()
+            .iter()
+            .zip(self.column_maxs())
+            .zip(&sums)
+            .map(|((&min, max), sum)| if min == max { min } else { sum / n })
+            .collect()
     }
 
     /// Per-column variance with `ddof` delta degrees of freedom (0: population, 1: sample).
@@ -490,5 +497,12 @@ mod tests {
     fn zero_width_rows_iterate() {
         let a = Matrix::zeros(3, 0);
         assert_eq!(a.iter_rows().count(), 3);
+    }
+
+    #[test]
+    fn constant_columns_have_an_exact_mean_and_no_variance() {
+        let a = Matrix::new(100_000, 1, vec![0.1; 100_000]);
+        assert_eq!(a.column_means(), vec![0.1]);
+        assert_eq!(a.column_variances(0), vec![0.0]);
     }
 }

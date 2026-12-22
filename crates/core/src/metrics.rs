@@ -289,7 +289,8 @@ pub fn r2_score(actual: &[f64], predicted: &[f64]) -> f64 {
         .zip(predicted)
         .map(|(a, p)| (a - p) * (a - p))
         .sum();
-    if total == 0.0 {
+    // The mean of equal targets can be off by a rounding error, which must not count as spread.
+    if total == 0.0 || actual.windows(2).all(|w| w[0] == w[1]) {
         if residual == 0.0 { 1.0 } else { 0.0 }
     } else {
         1.0 - residual / total
@@ -490,5 +491,13 @@ mod tests {
         let x = crate::Matrix::zeros(4, 2);
         let s = silhouette_score(&x, &[Some(0), Some(0), Some(1), Some(1)]);
         assert_eq!(s, 0.0);
+    }
+
+    #[test]
+    fn r2_of_constant_targets_ignores_rounding() {
+        // The mean of three 0.1s is not exactly 0.1.
+        let actual = [0.1; 3];
+        assert_eq!(r2_score(&actual, &actual), 1.0);
+        assert_eq!(r2_score(&actual, &[0.2; 3]), 0.0);
     }
 }

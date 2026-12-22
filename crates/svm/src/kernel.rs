@@ -37,6 +37,9 @@ impl Gamma {
             Gamma::Scale => {
                 let values = x.as_slice();
                 let n = values.len().max(1) as f64;
+                if values.windows(2).all(|w| w[0] == w[1]) {
+                    return 1.0; // the rounding error of the mean is not variance
+                }
                 let mean = values.iter().sum::<f64>() / n;
                 let var = values.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / n;
                 if var > 0.0 { 1.0 / (d * var) } else { 1.0 }
@@ -317,5 +320,12 @@ mod tests {
         assert_eq!((r2[0], r0[2]), (3.0, 3.0));
         assert!(cache.rows[1].is_none());
         assert_eq!(cache.diagonal(), &[1.0, 4.0, 9.0]);
+    }
+
+    #[test]
+    fn scale_gamma_of_constant_records_is_one() {
+        // The mean of three 0.1s is not exactly 0.1.
+        let x = Matrix::from_rows(&[[0.1], [0.1], [0.1]]);
+        assert_eq!(Gamma::Scale.resolve(&x), 1.0);
     }
 }

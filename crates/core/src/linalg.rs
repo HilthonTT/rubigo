@@ -77,16 +77,19 @@ fn lu(a: &Matrix) -> Result<Lu> {
     let mut lu = a.clone();
     let mut perm: Vec<usize> = (0..n).collect();
     let mut sign = 1.0;
-    let scale = a
-        .as_slice()
-        .iter()
-        .fold(0.0f64, |m, x| m.max(x.abs()))
-        .max(f64::MIN_POSITIVE);
+    // Rounding noise is judged against the original size of the pivot's own row and column:
+    // comparing with the largest entry anywhere would call diag(1e10, 1e-5) singular.
+    let magnitudes = a.map(f64::abs);
+    let mut row_max: Vec<f64> = magnitudes
+        .iter_rows()
+        .map(|row| row.iter().copied().fold(0.0, f64::max))
+        .collect();
+    let col_max = magnitudes.column_maxs();
     for k in 0..n {
         let p = (k..n)
             .max_by(|&i, &j| lu[(i, k)].abs().total_cmp(&lu[(j, k)].abs()))
             .unwrap_or(k);
-        if lu[(p, k)].abs() <= 1e-13 * scale {
+        if lu[(p, k)].abs() <= 1e-13 * row_max[p].min(col_max[k]) {
             return Err(Error::linalg("matrix is singular"));
         }
         if p != k {
@@ -96,6 +99,7 @@ fn lu(a: &Matrix) -> Result<Lu> {
                 lu[(p, c)] = t;
             }
             perm.swap(k, p);
+            row_max.swap(k, p);
             sign = -sign;
         }
         for i in k + 1..n {
@@ -165,7 +169,9 @@ pub fn determinant(a: &Matrix) -> Result<f64> {
 
 /// Least-squares solution of `a x ≈ b` (minimises `‖a x − b‖²`) by Householder QR.
 ///
-/// `a` must have at least as many rows as columns and full column rank.
+/// `a` must have at least as many rows as columns and full column rank. A column counts as
+/// dependent on the earlier ones when what is left of it is negligible next to its own
+/// length, so columns may differ widely in scale.
 pub fn lstsq(a: &Matrix, b: &[f64]) -> Result<Vec<f64>> {
     let (m, n) = a.shape();
     if b.len() != m {
@@ -181,10 +187,12 @@ pub fn lstsq(a: &Matrix, b: &[f64]) -> Result<Vec<f64>> {
     }
     let mut r = a.clone();
     let mut y = b.to_vec();
-    let scale = a.frobenius_norm().max(f64::MIN_POSITIVE);
-    for k in 0..n {
+    let column_norms: Vec<f64> = (0..n)
+        .map(|c| (0..m).map(|i| a[(i, c)] * a[(i, c)]).sum::<f64>().sqrt())
+        .collect();
+    for (k, column_norm) in column_norms.iter().enumerate() {
         let norm = (k..m).map(|i| r[(i, k)] * r[(i, k)]).sum::<f64>().sqrt();
-        if norm <= 1e-12 * scale {
+        if norm <= 1e-12 * column_norm {
             return Err(Error::linalg(
                 "matrix is rank deficient (collinear columns)",
             ));
@@ -357,5 +365,29 @@ mod tests {
         }
         let trace: f64 = values.iter().sum();
         assert!((trace - 12.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn badly_scaled_matrices_are_not_singular() {
+        let d = Matrix::from_rows(&[[1e10, 0.0], [0.0, 1e-5]]);
+        assert!((determinant(&d).unwrap() - 1e5).abs() < 1e-6);
+        // Still singular, whatever the scale of the dependent row or column.
+        for singular in [
+            [[1e10, 2e10], [1.0, 2.0]],
+            [[1.0, 1e10], [0.3, 0.3e10]],
+            [[1e10, 0.0], [0.0, 0.0]],
+        ] {
+            assert_eq!(determinant(&Matrix::from_rows(&singular)).unwrap(), 0.0);
+        }
+    }
+
+    #[test]
+    fn lstsq_accepts_columns_of_very_different_scale() {
+        let a = Matrix::from_rows(&[[1e9, 1e-4], [2e9, 0.0], [3e9, 1e-4], [4e9, -1e-4]]);
+        let b = a.matvec(&[2.0, 3.0]);
+        let x = lstsq(&a, &b).unwrap();
+        assert!((x[0] - 2.0).abs() < 1e-9);
+        let zero = Matrix::from_rows(&[[1.0, 0.0], [2.0, 0.0]]);
+        assert!(lstsq(&zero, &[1.0, 2.0]).is_err());
     }
 }
