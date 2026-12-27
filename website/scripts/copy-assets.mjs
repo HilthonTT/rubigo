@@ -9,6 +9,6 @@ const source = join(website, "..", "assets");
 const target = join(website, "public", "media");
 
 mkdirSync(target, { recursive: true });
-for (const file of ["logo.svg", "banner.svg", "heatmaps.png"]) {
+for (const file of ["logo.svg", "banner.svg", "architecture.svg", "heatmaps.png"]) {
   cpSync(join(source, file), join(target, file));
 }

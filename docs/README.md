@@ -33,5 +33,5 @@ docs/                  these guides
 models/                pre-trained CNN models (committed)
 data/                  the CIFAR dataset, once downloaded (git-ignored)
 scripts/               dataset download; logo generator
-assets/                logo and banner
+assets/                logo, banner and figures
 ```

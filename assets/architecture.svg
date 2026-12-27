@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 846" width="1280" height="846" role="img" aria-label="Rubigo crate architecture: rubigo-cli depends on rubigo, which re-exports the algorithm crates; they all build on rubigo-core, and vision also builds on nn" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>Rubigo crate architecture</title>
+  <rect x="0" y="0" width="1280" height="846" rx="24" fill="#14171C"/>
+  <g transform="translate(34,26) scale(0.36)">
+    <path d="M128,128 L45.25,80.22 Q47.37,76.55 51.62,74.1 L119.51,34.9 Q128,30 136.49,34.9 L204.38,74.1 Q208.63,76.55 210.75,80.22 Z" fill="#FFFFFF"/>
+    <path d="M128,128 L128,223.55 Q123.76,223.55 119.51,221.1 L51.62,181.9 Q43.13,177 43.13,167.2 L43.13,88.8 Q43.13,83.9 45.25,80.22 Z" fill="#B4BCC8"/>
+    <path d="M128,128 L210.75,80.22 Q212.87,83.9 212.87,88.8 L212.87,167.2 Q212.87,177 204.38,181.9 L136.49,221.1 Q132.24,223.55 128,223.55 Z" fill="#DCE0E7"/>
+    <path d="M128,128 L75.38,97.62 M128,128 L180.62,97.62 M128,128 L128,188.76" fill="none" stroke="#14171C" stroke-width="9.8"/>
+    <circle cx="75.38" cy="97.62" r="13.23" fill="#14171C"/>
+    <circle cx="180.62" cy="97.62" r="13.23" fill="#14171C"/>
+    <circle cx="128" cy="188.76" r="13.23" fill="#14171C"/>
+    <circle cx="128" cy="128" r="19.6" fill="#14171C"/>
+  </g>
+  <text x="136" y="68" font-size="26" font-weight="600" fill="#FFFFFF">Rubigo crates</text>
+  <text x="136" y="96" font-size="16" font-weight="400" fill="#A3ABB8">Arrows point to dependencies</text>
+  <rect x="460" y="36" width="360" height="76" rx="12" fill="#262B34" stroke="#3B424E" stroke-width="1.5"/>
+  <text x="640" y="69" font-size="21" font-weight="600" fill="#FFFFFF" text-anchor="middle">rubigo-cli</text>
+  <text x="640" y="95" font-size="16" font-weight="400" fill="#B4BCC8" text-anchor="middle">the rubigo command</text>
+  <path d="M640,112 V143" fill="none" stroke="#A3ABB8" stroke-width="2.5"/>
+  <path d="M633,141 L647,141 L640,152 Z" fill="#A3ABB8"/>
+  <rect x="40" y="152" width="1200" height="80" rx="12" fill="#DCE0E7"/>
+  <text x="640" y="186" font-size="23" font-weight="700" fill="#14171C" text-anchor="middle">rubigo</text>
+  <text x="640" y="213" font-size="16.5" font-weight="400" fill="#3B424E" text-anchor="middle">one crate that re-exports the others, each family behind a Cargo feature</text>
+  <path d="M415,232 V263" fill="none" stroke="#A3ABB8" stroke-width="2.5"/>
+  <path d="M408,261 L422,261 L415,272 Z" fill="#A3ABB8"/>
+  <path d="M1025,232 V263" fill="none" stroke="#A3ABB8" stroke-width="2.5"/>
+  <path d="M1018,261 L1032,261 L1025,272 Z" fill="#A3ABB8"/>
+  <rect x="40" y="272" width="750" height="344" rx="16" fill="#1B1F26" stroke="#3B424E" stroke-width="1.5"/>
+  <rect x="810" y="272" width="430" height="344" rx="16" fill="#1B1F26" stroke="#3B424E" stroke-width="1.5"/>
+  <text x="60" y="306" font-size="17" font-weight="600" fill="#A3ABB8">Classic machine learning</text>
+  <text x="830" y="306" font-size="17" font-weight="600" fill="#A3ABB8">Neural networks</text>
+  <rect x="60" y="326" width="170" height="126" rx="10" fill="#262B34" stroke="#3B424E" stroke-width="1.5"/>
+  <text x="74" y="357" font-size="19" font-weight="600" fill="#FFFFFF">linear</text>
+  <text x="74" y="383" font-size="15.5" font-weight="400" fill="#B4BCC8">least squares,</text>
+  <text x="74" y="404" font-size="15.5" font-weight="400" fill="#B4BCC8">ridge, elastic net,</text>
+  <text x="74" y="425" font-size="15.5" font-weight="400" fill="#B4BCC8">lasso, logistic</text>
+  <rect x="240" y="326" width="170" height="126" rx="10" fill="#262B34" stroke="#3B424E" stroke-width="1.5"/>
+  <text x="254" y="357" font-size="19" font-weight="600" fill="#FFFFFF">trees</text>
+  <text x="254" y="383" font-size="15.5" font-weight="400" fill="#B4BCC8">decision trees,</text>
+  <text x="254" y="404" font-size="15.5" font-weight="400" fill="#B4BCC8">random forests,</text>
+  <text x="254" y="425" font-size="15.5" font-weight="400" fill="#B4BCC8">gradient boosting</text>
+  <rect x="420" y="326" width="170" height="126" rx="10" fill="#262B34" stroke="#3B424E" stroke-width="1.5"/>
+  <text x="434" y="357" font-size="19" font-weight="600" fill="#FFFFFF">bayes</text>
+  <text x="434" y="383" font-size="15.5" font-weight="400" fill="#B4BCC8">Gaussian,</text>
+  <text x="434" y="404" font-size="15.5" font-weight="400" fill="#B4BCC8">multinomial,</text>
+  <text x="434" y="425" font-size="15.5" font-weight="400" fill="#B4BCC8">Bernoulli</text>
+  <rect x="600" y="326" width="170" height="126" rx="10" fill="#262B34" stroke="#3B424E" stroke-width="1.5"/>
+  <text x="614" y="357" font-size="19" font-weight="600" fill="#FFFFFF">neighbors</text>
+  <text x="614" y="383" font-size="15.5" font-weight="400" fill="#B4BCC8">k-d tree, k-NN,</text>
+  <text x="614" y="404" font-size="15.5" font-weight="400" fill="#B4BCC8">nearest centroid</text>
+  <rect x="60" y="464" width="170" height="126" rx="10" fill="#262B34" stroke="#3B424E" stroke-width="1.5"/>
+  <text x="74" y="495" font-size="19" font-weight="600" fill="#FFFFFF">svm</text>
+  <text x="74" y="521" font-size="15.5" font-weight="400" fill="#B4BCC8">kernel SVM,</text>
+  <text x="74" y="542" font-size="15.5" font-weight="400" fill="#B4BCC8">ε-SVR, linear SVM</text>
+  <rect x="240" y="464" width="170" height="126" rx="10" fill="#262B34" stroke="#3B424E" stroke-width="1.5"/>
+  <text x="254" y="495" font-size="19" font-weight="600" fill="#FFFFFF">clustering</text>
+  <text x="254" y="521" font-size="15.5" font-weight="400" fill="#B4BCC8">k-means, DBSCAN,</text>
+  <text x="254" y="542" font-size="15.5" font-weight="400" fill="#B4BCC8">GMM (EM),</text>
+  <text x="254" y="563" font-size="15.5" font-weight="400" fill="#B4BCC8">agglomerative</text>
+  <rect x="420" y="464" width="170" height="126" rx="10" fill="#262B34" stroke="#3B424E" stroke-width="1.5"/>
+  <text x="434" y="495" font-size="19" font-weight="600" fill="#FFFFFF">reduction</text>
+  <text x="434" y="521" font-size="15.5" font-weight="400" fill="#B4BCC8">PCA, random</text>
+  <text x="434" y="542" font-size="15.5" font-weight="400" fill="#B4BCC8">projections</text>
+  <rect x="600" y="464" width="170" height="126" rx="10" fill="#262B34" stroke="#3B424E" stroke-width="1.5"/>
+  <text x="614" y="495" font-size="18" font-weight="600" fill="#FFFFFF">preprocessing</text>
+  <text x="614" y="521" font-size="15.5" font-weight="400" fill="#B4BCC8">scalers, encoders,</text>
+  <text x="614" y="542" font-size="15.5" font-weight="400" fill="#B4BCC8">imputer,</text>
+  <text x="614" y="563" font-size="15.5" font-weight="400" fill="#B4BCC8">polynomials</text>
+  <rect x="830" y="326" width="184" height="264" rx="10" fill="#262B34" stroke="#3B424E" stroke-width="1.5"/>
+  <text x="844" y="357" font-size="19" font-weight="600" fill="#FFFFFF">autograd</text>
+  <text x="844" y="383" font-size="15.5" font-weight="400" fill="#B4BCC8">n-d tensors,</text>
+  <text x="844" y="404" font-size="15.5" font-weight="400" fill="#B4BCC8">reverse-mode</text>
+  <text x="844" y="425" font-size="15.5" font-weight="400" fill="#B4BCC8">autodiff,</text>
+  <text x="844" y="446" font-size="15.5" font-weight="400" fill="#B4BCC8">Linear, LayerNorm,</text>
+  <text x="844" y="467" font-size="15.5" font-weight="400" fill="#B4BCC8">Dropout, Adam,</text>
+  <text x="844" y="488" font-size="15.5" font-weight="400" fill="#B4BCC8">MLP models</text>
+  <rect x="1036" y="326" width="184" height="116" rx="10" fill="#262B34" stroke="#3B424E" stroke-width="1.5"/>
+  <text x="1050" y="357" font-size="19" font-weight="600" fill="#FFFFFF">vision</text>
+  <text x="1050" y="383" font-size="15.5" font-weight="400" fill="#B4BCC8">image codecs,</text>
+  <text x="1050" y="404" font-size="15.5" font-weight="400" fill="#B4BCC8">CIFAR, animal</text>
+  <text x="1050" y="425" font-size="15.5" font-weight="400" fill="#B4BCC8">classifier</text>
+  <path d="M1128,442 V465" fill="none" stroke="#A3ABB8" stroke-width="2.5"/>
+  <path d="M1121,463 L1135,463 L1128,474 Z" fill="#A3ABB8"/>
+  <rect x="1036" y="474" width="184" height="116" rx="10" fill="#262B34" stroke="#3B424E" stroke-width="1.5"/>
+  <text x="1050" y="505" font-size="19" font-weight="600" fill="#FFFFFF">nn</text>
+  <text x="1050" y="531" font-size="15.5" font-weight="400" fill="#B4BCC8">Conv2d, BatchNorm,</text>
+  <text x="1050" y="552" font-size="15.5" font-weight="400" fill="#B4BCC8">residual blocks,</text>
+  <text x="1050" y="573" font-size="15.5" font-weight="400" fill="#B4BCC8">optimizers</text>
+  <path d="M415,616 V647" fill="none" stroke="#A3ABB8" stroke-width="2.5"/>
+  <path d="M408,645 L422,645 L415,656 Z" fill="#A3ABB8"/>
+  <path d="M1025,616 V647" fill="none" stroke="#A3ABB8" stroke-width="2.5"/>
+  <path d="M1018,645 L1032,645 L1025,656 Z" fill="#A3ABB8"/>
+  <rect x="40" y="656" width="1200" height="104" rx="12" fill="#FFFFFF"/>
+  <text x="640" y="694" font-size="23" font-weight="700" fill="#14171C" text-anchor="middle">rubigo-core</text>
+  <text x="640" y="721" font-size="16.5" font-weight="400" fill="#3B424E" text-anchor="middle">Matrix and linear algebra · Dataset · Fit / Predict / Transformer traits · Pipeline</text>
+  <text x="640" y="744" font-size="16.5" font-weight="400" fill="#3B424E" text-anchor="middle">metrics · cross-validation · grid search · CSV · synthetic datasets · seeded RNG</text>
+  <text x="640" y="805" font-size="18" font-weight="500" fill="#A3ABB8" text-anchor="middle">Rust standard library only: zero dependencies, no unsafe code</text>
+</svg>

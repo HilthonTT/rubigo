@@ -5,22 +5,7 @@
 The repository is a Cargo workspace. Every crate depends only on the standard library and on
 crates further down this picture:
 
-```
-                              ┌───────────────┐
-                              │  rubigo-cli   │  the `rubigo` binary
-                              └───────┬───────┘
-                              ┌───────▼───────┐
-                              │    rubigo     │  re-exports everything (Cargo features)
-                              └───────┬───────┘
-     ┌──────────┬──────────┬──────────┼──────────┬───────────┬──────────────┐
-  linear      trees      bayes    neighbors     svm     clustering    reduction,
-                                                                     preprocessing,
-     │          │          │          │          │           │        autograd
-     └──────────┴──────────┴──────────┼──────────┴───────────┴──────────────┘
-                              ┌───────▼───────┐          ┌───────────────┐
-                              │  rubigo-core  │◄─────────┤   rubigo-nn   │◄── rubigo-vision
-                              └───────────────┘          └───────────────┘
-```
+![Rubigo crates: rubigo-cli uses rubigo, which re-exports the algorithm crates; all of them build on rubigo-core, and vision also builds on nn](../assets/architecture.svg)
 
 The algorithm crates do not depend on each other, so each can be used, tested and compiled
 alone. Everything they share lives in `rubigo-core`:
