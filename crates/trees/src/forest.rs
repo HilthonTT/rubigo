@@ -7,7 +7,7 @@ use rubigo_core::{Dataset, Fit, Matrix, ParamGuard, Predict, PredictProba, Resul
 use crate::cart::{TreeConfig, normalise, tree_config_setters};
 use crate::common::{argmax, check_records, check_regression, columns, parallel_map, thread_count};
 use crate::tree::{grow_classifier, grow_regressor};
-use crate::{DecisionTreeClassifier, DecisionTreeRegressor, MaxFeatures, SplitCriterion};
+use crate::{DecisionTreeClassifier, DecisionTreeRegressor, MaxFeatures, SplitCriterion, Splitter};
 
 /// Settings common to both forests.
 #[derive(Clone, Debug, PartialEq)]
@@ -153,6 +153,7 @@ impl Fit<usize> for RandomForestClassifierParams {
             grow_classifier(
                 &columns,
                 dataset.targets(),
+                None,
                 n_classes,
                 self.criterion,
                 &self.tree,
@@ -218,6 +219,25 @@ pub struct RandomForestClassifier {
 impl RandomForestClassifier {
     pub fn params() -> RandomForestClassifierParams {
         RandomForestClassifierParams::default()
+    }
+
+    /// Hyperparameters for extremely randomised trees ("Extra Trees"): a forest with
+    /// [`Splitter::Random`] thresholds, each tree grown on every record (no bootstrap, so
+    /// no out-of-bag score). Usually about as accurate as a random forest and faster to fit.
+    ///
+    /// ```
+    /// use rubigo_core::datasets::make_moons;
+    /// use rubigo_core::metrics::accuracy;
+    /// use rubigo_core::prelude::*;
+    /// use rubigo_trees::RandomForestClassifier;
+    ///
+    /// let data = make_moons(200, 0.2, 1);
+    /// let model = RandomForestClassifier::extra_trees().n_trees(30).fit(&data)?;
+    /// assert!(accuracy(data.targets(), &model.predict(data.records())) > 0.95);
+    /// # Ok::<(), rubigo_core::Error>(())
+    /// ```
+    pub fn extra_trees() -> RandomForestClassifierParams {
+        Self::params().bootstrap(false).splitter(Splitter::Random)
     }
 
     pub fn trees(&self) -> &[DecisionTreeClassifier] {
@@ -368,6 +388,25 @@ impl RandomForestRegressor {
         RandomForestRegressorParams::default()
     }
 
+    /// Hyperparameters for extremely randomised trees ("Extra Trees"): a forest with
+    /// [`Splitter::Random`] thresholds, each tree grown on every record (no bootstrap, so
+    /// no out-of-bag score). Usually about as accurate as a random forest and faster to fit.
+    ///
+    /// ```
+    /// use rubigo_core::datasets::make_friedman1;
+    /// use rubigo_core::metrics::r2_score;
+    /// use rubigo_core::prelude::*;
+    /// use rubigo_trees::RandomForestRegressor;
+    ///
+    /// let data = make_friedman1(300, 6, 0.5, 2);
+    /// let model = RandomForestRegressor::extra_trees().n_trees(30).fit(&data)?;
+    /// assert!(r2_score(data.targets(), &model.predict(data.records())) > 0.9);
+    /// # Ok::<(), rubigo_core::Error>(())
+    /// ```
+    pub fn extra_trees() -> RandomForestRegressorParams {
+        Self::params().bootstrap(false).splitter(Splitter::Random)
+    }
+
     pub fn trees(&self) -> &[DecisionTreeRegressor] {
         &self.trees
     }
@@ -405,5 +444,43 @@ impl Predict<f64> for RandomForestRegressor {
             .iter_rows()
             .map(|row| self.trees.iter().map(|t| t.predict_row(row)).sum::<f64>() * scale)
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rubigo_core::datasets::{make_friedman1, make_moons};
+
+    #[test]
+    fn extra_trees_generalise_and_differ_from_a_plain_forest() {
+        let mut rng = Rng::new(4);
+        let (train, test) = make_moons(600, 0.25, 3).train_test_split(0.3, &mut rng);
+        let params = RandomForestClassifier::extra_trees().n_trees(50).seed(1);
+        let model = params.fit(&train).unwrap();
+        assert!(accuracy(test.targets(), &model.predict(test.records())) > 0.88);
+        assert_eq!(model.oob_score(), None);
+        assert_eq!(model, params.threads(Some(1)).fit(&train).unwrap());
+        // Without bootstrap, only the thresholds can make the trees differ.
+        assert_ne!(model.trees()[0], model.trees()[1]);
+
+        let (train, test) = make_friedman1(600, 6, 0.5, 2).train_test_split(0.3, &mut rng);
+        let model = RandomForestRegressor::extra_trees().fit(&train).unwrap();
+        assert!(r2_score(test.targets(), &model.predict(test.records())) > 0.8);
+    }
+
+    #[test]
+    fn random_splits_respect_the_minimum_leaf_size() {
+        let data = make_friedman1(200, 5, 0.5, 2);
+        let model = RandomForestRegressor::extra_trees()
+            .n_trees(5)
+            .min_samples_leaf(7)
+            .fit(&data)
+            .unwrap();
+        for tree in model.trees() {
+            assert!(tree.n_leaves() > 1);
+            let leaves = tree.tree().nodes().iter().filter(|n| n.split.is_none());
+            assert!(leaves.map(|n| n.n_samples).min().unwrap() >= 7);
+        }
     }
 }

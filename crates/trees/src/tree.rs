@@ -69,6 +69,7 @@ impl Fit<usize> for DecisionTreeClassifierParams {
         grow_classifier(
             &columns(dataset),
             dataset.targets(),
+            None,
             dataset.n_classes(),
             self.criterion,
             &self.tree,
@@ -79,9 +80,12 @@ impl Fit<usize> for DecisionTreeClassifierParams {
 }
 
 /// Grows a classification tree on `samples` (indices into `targets`, repeats allowed).
+/// `weights` says how much each record counts (`None`: 1 each).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn grow_classifier(
     columns: &Matrix,
     targets: &[usize],
+    weights: Option<&[f64]>,
     n_classes: usize,
     kind: SplitCriterion,
     config: &TreeConfig,
@@ -90,6 +94,7 @@ pub(crate) fn grow_classifier(
 ) -> Result<DecisionTreeClassifier> {
     let criterion = ClassCriterion {
         targets,
+        weights,
         n_classes,
         kind,
     };

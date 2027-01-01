@@ -4,11 +4,14 @@
 //!   for classes, variance for real targets), with feature importances and a text
 //!   rendering
 //! * [`RandomForestClassifier`] / [`RandomForestRegressor`]: bagged trees with random
-//!   feature subsets, grown in parallel, with an out-of-bag score
+//!   feature subsets, grown in parallel, with an out-of-bag score; their `extra_trees()`
+//!   presets grow extremely randomised trees
 //! * [`GradientBoostingClassifier`] / [`GradientBoostingRegressor`]: boosted shallow trees
 //!   for log-loss (binary and softmax multiclass) and squared loss
+//! * [`AdaBoostClassifier`]: a weighted vote of stumps (SAMME)
+//! * [`IsolationForest`]: anomaly detection by how easily a record is isolated
 //!
-//! Every model shares one CART implementation: at each node the candidate features are
+//! The predictive models share one CART implementation: at each node the candidate features are
 //! sorted once and every threshold between distinct values is scored with running
 //! statistics. Records go left when `x[feature] <= threshold`. All randomness comes from
 //! a `seed`, and forests give the same result for any number of threads.
@@ -27,21 +30,25 @@
 //! # Ok::<(), rubigo_core::Error>(())
 //! ```
 
+mod adaboost;
 mod boosting;
 mod cart;
 mod common;
 mod forest;
+mod isolation;
 mod tree;
 
+pub use adaboost::{AdaBoostClassifier, AdaBoostClassifierParams};
 pub use boosting::{
     GradientBoostingClassifier, GradientBoostingClassifierParams, GradientBoostingRegressor,
     GradientBoostingRegressorParams,
 };
-pub use cart::MaxFeatures;
+pub use cart::{MaxFeatures, Splitter};
 pub use forest::{
     RandomForestClassifier, RandomForestClassifierParams, RandomForestRegressor,
     RandomForestRegressorParams,
 };
+pub use isolation::{IsolationForest, IsolationForestParams};
 pub use tree::{
     DecisionTreeClassifier, DecisionTreeClassifierParams, DecisionTreeRegressor,
     DecisionTreeRegressorParams, SplitCriterion,

@@ -65,6 +65,18 @@ impl MaxFeatures {
     }
 }
 
+/// How a node chooses the threshold of each feature it considers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Splitter {
+    /// The best of all thresholds (CART).
+    #[default]
+    Best,
+    /// One threshold drawn uniformly between the feature's smallest and largest value in
+    /// the node, as in extremely randomised trees (Geurts et al., 2006). The best of the
+    /// features is still taken. Faster, as nothing is sorted, and a stronger regulariser.
+    Random,
+}
+
 /// The hyperparameters that shape one tree, shared by every model's params.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct TreeConfig {
@@ -73,6 +85,7 @@ pub(crate) struct TreeConfig {
     pub min_samples_leaf: usize,
     pub min_impurity_decrease: f64,
     pub max_features: MaxFeatures,
+    pub splitter: Splitter,
 }
 
 impl TreeConfig {
@@ -83,6 +96,7 @@ impl TreeConfig {
             min_samples_leaf: 1,
             min_impurity_decrease: 0.0,
             max_features,
+            splitter: Splitter::Best,
         }
     }
 
@@ -144,6 +158,12 @@ macro_rules! tree_config_setters {
             self.tree.max_features = max_features;
             self
         }
+
+        /// How the threshold of each considered feature is chosen.
+        pub fn splitter(mut self, splitter: $crate::Splitter) -> Self {
+            self.tree.splitter = splitter;
+            self
+        }
     };
 }
 pub(crate) use tree_config_setters;
@@ -156,6 +176,8 @@ pub(crate) trait Criterion {
     fn empty(&self) -> Self::Stats;
     fn add(&self, stats: &mut Self::Stats, sample: usize);
     fn remove(&self, stats: &mut Self::Stats, sample: usize);
+    /// Total weight of the records (their number unless they are weighted).
+    fn weight(&self, stats: &Self::Stats) -> f64;
     /// Impurity per record (0 for a pure node).
     fn impurity(&self, stats: &Self::Stats) -> f64;
     /// Whether no split could make the node purer (all targets equal).
@@ -177,6 +199,8 @@ pub(crate) trait Criterion {
 /// Class counts scored by Gini impurity or entropy.
 pub(crate) struct ClassCriterion<'a> {
     pub targets: &'a [usize],
+    /// How much each record counts; `None` means 1 each.
+    pub weights: Option<&'a [f64]>,
     pub n_classes: usize,
     pub kind: SplitCriterion,
 }
@@ -185,6 +209,12 @@ pub(crate) struct ClassCriterion<'a> {
 pub(crate) struct ClassCounts {
     counts: Vec<f64>,
     total: f64,
+}
+
+impl ClassCriterion<'_> {
+    fn weight_of(&self, sample: usize) -> f64 {
+        self.weights.map_or(1.0, |w| w[sample])
+    }
 }
 
 impl Criterion for ClassCriterion<'_> {
@@ -198,13 +228,19 @@ impl Criterion for ClassCriterion<'_> {
     }
 
     fn add(&self, stats: &mut ClassCounts, sample: usize) {
-        stats.counts[self.targets[sample]] += 1.0;
-        stats.total += 1.0;
+        let w = self.weight_of(sample);
+        stats.counts[self.targets[sample]] += w;
+        stats.total += w;
     }
 
     fn remove(&self, stats: &mut ClassCounts, sample: usize) {
-        stats.counts[self.targets[sample]] -= 1.0;
-        stats.total -= 1.0;
+        let w = self.weight_of(sample);
+        stats.counts[self.targets[sample]] -= w;
+        stats.total -= w;
+    }
+
+    fn weight(&self, stats: &ClassCounts) -> f64 {
+        stats.total
     }
 
     fn impurity(&self, stats: &ClassCounts) -> f64 {
@@ -234,7 +270,7 @@ impl Criterion for ClassCriterion<'_> {
     }
 
     fn push_value(&self, stats: &ClassCounts, values: &mut Vec<f64>) {
-        let n = stats.total.max(1.0);
+        let n = if stats.total > 0.0 { stats.total } else { 1.0 };
         values.extend(stats.counts.iter().map(|c| c / n));
     }
 }
@@ -293,6 +329,10 @@ impl Criterion for VarianceCriterion<'_> {
         stats.n -= 1.0;
         stats.sum -= y;
         stats.sum_sq -= y * y;
+    }
+
+    fn weight(&self, stats: &Moments) -> f64 {
+        stats.n
     }
 
     fn impurity(&self, stats: &Moments) -> f64 {
@@ -468,7 +508,7 @@ pub(crate) fn normalise(mut values: Vec<f64>) -> Vec<f64> {
 struct Candidate {
     feature: usize,
     threshold: f64,
-    /// `n_left · impurity_left + n_right · impurity_right`.
+    /// `w_left · impurity_left + w_right · impurity_right`, with the children's weights.
     children_impurity: f64,
 }
 
@@ -494,7 +534,6 @@ pub(crate) fn build<C: Criterion>(
 ) -> Result<Tree> {
     let n_features = columns.rows();
     let max_features = config.max_features.resolve(n_features)?;
-    let total = samples.len() as f64;
     let mut tree = Tree {
         nodes: Vec::new(),
         values: Vec::new(),
@@ -508,9 +547,11 @@ pub(crate) fn build<C: Criterion>(
         pairs: Vec::with_capacity(samples.len()),
         max_features,
         min_samples_leaf: config.min_samples_leaf,
+        splitter: config.splitter,
     };
 
     let stats = criterion.stats(&samples);
+    let total = criterion.weight(&stats);
     let node = push_node(&mut tree, criterion, &stats, samples.len());
     let mut stack = vec![Pending {
         node,
@@ -541,7 +582,7 @@ pub(crate) fn build<C: Criterion>(
         let Some(best) = search.best(criterion, columns, node_samples, &stats, rng) else {
             continue;
         };
-        let decrease = (n as f64 * impurity - best.children_impurity).max(0.0);
+        let decrease = (criterion.weight(&stats) * impurity - best.children_impurity).max(0.0);
         if decrease / total + 1e-12 < config.min_impurity_decrease {
             continue;
         }
@@ -605,6 +646,7 @@ struct SplitSearch {
     pairs: Vec<(f64, usize)>,
     max_features: usize,
     min_samples_leaf: usize,
+    splitter: Splitter,
 }
 
 impl SplitSearch {
@@ -629,6 +671,40 @@ impl SplitSearch {
                 break;
             }
             let column = columns.row(feature);
+            if self.splitter == Splitter::Random {
+                let (low, high) = samples
+                    .iter()
+                    .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &s| {
+                        (lo.min(column[s]), hi.max(column[s]))
+                    });
+                if low == high {
+                    continue;
+                }
+                tried += 1;
+                let threshold = random_threshold(low, high, rng);
+                let (mut left, mut right) = (criterion.empty(), criterion.empty());
+                let mut n_left = 0;
+                for &s in samples {
+                    if column[s] <= threshold {
+                        criterion.add(&mut left, s);
+                        n_left += 1;
+                    } else {
+                        criterion.add(&mut right, s);
+                    }
+                }
+                if n_left < self.min_samples_leaf || n - n_left < self.min_samples_leaf {
+                    continue;
+                }
+                let score = children_impurity(criterion, &left, &right);
+                if best.as_ref().is_none_or(|b| score < b.children_impurity) {
+                    best = Some(Candidate {
+                        feature,
+                        threshold,
+                        children_impurity: score,
+                    });
+                }
+                continue;
+            }
             self.pairs.clear();
             self.pairs.extend(samples.iter().map(|&s| (column[s], s)));
             self.pairs.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
@@ -654,8 +730,7 @@ impl SplitSearch {
                 if n_right < self.min_samples_leaf {
                     break;
                 }
-                let score = n_left as f64 * criterion.impurity(&left)
-                    + n_right as f64 * criterion.impurity(&right);
+                let score = children_impurity(criterion, &left, &right);
                 if best.as_ref().is_none_or(|b| score < b.children_impurity) {
                     best = Some(Candidate {
                         feature,
@@ -667,6 +742,19 @@ impl SplitSearch {
         }
         best
     }
+}
+
+fn children_impurity<C: Criterion>(criterion: &C, left: &C::Stats, right: &C::Stats) -> f64 {
+    criterion.weight(left) * criterion.impurity(left)
+        + criterion.weight(right) * criterion.impurity(right)
+}
+
+/// A random threshold in `[low, high)`, which leaves records on both sides.
+pub(crate) fn random_threshold(low: f64, high: f64, rng: &mut Rng) -> f64 {
+    let u = rng.next_f64();
+    // Not `low + u · (high − low)`, whose difference can overflow.
+    let t = low * (1.0 - u) + high * u;
+    if t >= low && t < high { t } else { low }
 }
 
 /// A threshold strictly between `a < b` when one exists, otherwise `a`.
@@ -719,6 +807,7 @@ mod tests {
         let targets = [0, 0, 1, 1];
         let gini = ClassCriterion {
             targets: &targets,
+            weights: None,
             n_classes: 2,
             kind: SplitCriterion::Gini,
         };
