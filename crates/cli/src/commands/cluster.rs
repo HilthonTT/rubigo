@@ -2,7 +2,7 @@
 
 use rubigo::clustering::{AgglomerativeClustering, Dbscan, GaussianMixture, KMeans, Linkage};
 use rubigo::csv::Csv;
-use rubigo::preprocessing::StandardScaler;
+use rubigo::preprocessing::{SimpleImputer, StandardScaler, Strategy};
 use rubigo::{Dataset, Fit, Matrix, Predict, Transformer, metrics};
 
 use super::AppResult;
@@ -25,7 +25,7 @@ pub fn run(opts: &Options) -> AppResult {
             "usage: rubigo cluster <DATA.csv> [--algorithm kmeans|dbscan|gmm|agglomerative]".into(),
         );
     };
-    let csv = Csv::read(path)?;
+    let csv = Csv::read(path)?.allow_missing(true);
     // With --target, that column is left out of the features and used to score the result.
     let (records, truth, names) = match opts.get_opt::<String>("target")? {
         Some(t) => {
@@ -40,12 +40,23 @@ pub fn run(opts: &Options) -> AppResult {
             (d.into_parts().0, None, names)
         }
     };
-    let x = if opts.flag("no-scale") {
-        records.clone()
-    } else {
-        StandardScaler::params()
+    // `records` keeps its gaps, so that --out writes the rows as they were.
+    let missing = super::fit::count_missing(&records);
+    let filled = if missing > 0 {
+        println!("{missing} missing values, filled with the column medians");
+        SimpleImputer::params()
+            .strategy(Strategy::Median)
             .fit(&Dataset::from(records.clone()))?
             .transform(&records)
+    } else {
+        records.clone()
+    };
+    let x = if opts.flag("no-scale") {
+        filled
+    } else {
+        StandardScaler::params()
+            .fit(&Dataset::from(filled.clone()))?
+            .transform(&filled)
     };
     let data = Dataset::from(x.clone());
     let k: usize = opts.get("k", 3)?;
@@ -144,6 +155,10 @@ fn print_summary(x: &Matrix, labels: &[Option<usize>], truth: Option<&[usize]>) 
         println!(
             "adjusted Rand index vs --target: {:.3}",
             metrics::adjusted_rand_index(truth, &predicted)
+        );
+        println!(
+            "normalised mutual information: {:.3}",
+            metrics::normalized_mutual_information(truth, &predicted)
         );
     }
 }

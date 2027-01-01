@@ -1,6 +1,7 @@
 //! The models `rubigo fit` and `rubigo demo` can cross-validate, by name.
 //!
-//! Every model runs behind a [`StandardScaler`] fitted on the training folds only, so
+//! Every model runs behind a [`SimpleImputer`] (column medians; it changes nothing if no
+//! value is missing) and a [`StandardScaler`], fitted on the training folds only, so
 //! distance- and gradient-based models see comparable features and no information leaks
 //! from the validation fold. Trees are unaffected by the scaling.
 
@@ -8,12 +9,12 @@ use rubigo::autograd::{MlpClassifier, MlpRegressor};
 use rubigo::bayes::GaussianNb;
 use rubigo::linear::{ElasticNet, Lasso, LinearRegression, LogisticRegression, Ridge};
 use rubigo::metrics;
-use rubigo::model_selection::{CrossValidation, cross_validate};
+use rubigo::model_selection::{CrossValidation, cross_validate, stratified_cross_validate};
 use rubigo::neighbors::{KNeighborsClassifier, KNeighborsRegressor, NearestCentroid};
-use rubigo::preprocessing::StandardScaler;
+use rubigo::preprocessing::{SimpleImputer, StandardScaler, Strategy};
 use rubigo::svm::{LinearSvc, Svc, Svr};
 use rubigo::trees::{
-    DecisionTreeClassifier, DecisionTreeRegressor, GradientBoostingClassifier,
+    AdaBoostClassifier, DecisionTreeClassifier, DecisionTreeRegressor, GradientBoostingClassifier,
     GradientBoostingRegressor, RandomForestClassifier, RandomForestRegressor,
 };
 use rubigo::{Dataset, Fit, Pipeline, Predict, Result};
@@ -32,8 +33,9 @@ where
     P: Fit<usize>,
     P::Object: Predict<usize>,
 {
-    let pipeline = Pipeline::new(StandardScaler::params(), params);
-    cross_validate(&pipeline, data, folds, |model, valid| {
+    let imputer = SimpleImputer::params().strategy(Strategy::Median);
+    let pipeline = Pipeline::new(imputer, StandardScaler::params()).then(params);
+    stratified_cross_validate(&pipeline, data, folds, |model, valid| {
         metrics::accuracy(valid.targets(), &model.predict(valid.records()))
     })
 }
@@ -43,7 +45,8 @@ where
     P: Fit<f64>,
     P::Object: Predict<f64>,
 {
-    let pipeline = Pipeline::new(StandardScaler::params(), params);
+    let imputer = SimpleImputer::params().strategy(Strategy::Median);
+    let pipeline = Pipeline::new(imputer, StandardScaler::params()).then(params);
     cross_validate(&pipeline, data, folds, |model, valid| {
         metrics::r2_score(valid.targets(), &model.predict(valid.records()))
     })
@@ -79,6 +82,16 @@ pub static CLASSIFIERS: &[Model<usize>] = &[
         name: "forest",
         description: "random forest (100 trees)",
         run: |d, k, seed| classify(RandomForestClassifier::params().seed(seed), d, k),
+    },
+    Model {
+        name: "extra-trees",
+        description: "extremely randomised trees (100 trees)",
+        run: |d, k, seed| classify(RandomForestClassifier::extra_trees().seed(seed), d, k),
+    },
+    Model {
+        name: "adaboost",
+        description: "AdaBoost (up to 50 trees of depth 2)",
+        run: |d, k, _| classify(AdaBoostClassifier::params().max_depth(2), d, k),
     },
     Model {
         name: "boosting",
@@ -149,6 +162,11 @@ pub static REGRESSORS: &[Model<f64>] = &[
         name: "forest",
         description: "random forest (100 trees)",
         run: |d, k, seed| regress(RandomForestRegressor::params().seed(seed), d, k),
+    },
+    Model {
+        name: "extra-trees",
+        description: "extremely randomised trees (100 trees)",
+        run: |d, k, seed| regress(RandomForestRegressor::extra_trees().seed(seed), d, k),
     },
     Model {
         name: "boosting",
@@ -352,5 +370,18 @@ mod tests {
         let data = Dataset::new(rubigo::Matrix::zeros(2, 1), vec![0, 1]);
         let ranked = compare(&models.iter().collect::<Vec<_>>(), &data, 2, 1);
         assert_eq!(ranked[0].name, "poor");
+    }
+
+    #[test]
+    fn gaps_are_filled_in() {
+        let data = rubigo::datasets::make_blobs(60, 2, 2, 0.5, 3);
+        let mut records = data.records().clone();
+        records[(0, 0)] = f64::NAN;
+        records[(31, 1)] = f64::NAN;
+        let data = data.with_records(records);
+        let (chosen, _) = select_both("logistic,forest").unwrap();
+        for model in chosen {
+            assert!((model.run)(&data, 3, 1).unwrap().mean() > 0.9);
+        }
     }
 }

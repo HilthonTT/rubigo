@@ -1,7 +1,7 @@
 //! `rubigo fit <DATA.csv>`: cross-validate classic models on a CSV file.
 
 use rubigo::csv::Csv;
-use rubigo::{Dataset, Rng};
+use rubigo::{Dataset, Matrix, Rng};
 
 use super::AppResult;
 use super::models::{self, CLASSIFIERS, REGRESSORS};
@@ -18,7 +18,7 @@ pub fn run(opts: &Options) -> AppResult {
     let [path] = opts.positional.as_slice() else {
         return Err("usage: rubigo fit <DATA.csv> [--target <COLUMN>] [--model <NAMES>]".into());
     };
-    let csv = Csv::read(path)?;
+    let csv = Csv::read(path)?.allow_missing(true);
     let target = opts.get_opt::<String>("target")?;
     let task = match opts.string("task", "auto").as_str() {
         "auto" => detect_task(&csv, target.as_deref()),
@@ -89,6 +89,17 @@ fn header<T>(path: &str, data: &Dataset<T>, what: &str, folds: usize) {
         data.nsamples(),
         data.nfeatures()
     );
+    let missing = count_missing(data.records());
+    if missing > 0 {
+        println!(
+            "{missing} missing values, filled with the column medians of the training folds\n"
+        );
+    }
+}
+
+/// Number of missing (NaN) values.
+pub fn count_missing(records: &Matrix) -> usize {
+    records.as_slice().iter().filter(|v| v.is_nan()).count()
 }
 
 pub fn report(outcomes: Vec<models::Outcome>, metric: &str, percent: bool) {
@@ -150,5 +161,14 @@ mod tests {
         assert!(one.unwrap_err().to_string().contains("--folds"));
         assert!(too_many.is_err());
         assert!(ok.is_ok());
+    }
+
+    #[test]
+    fn a_gap_in_a_feature_does_not_change_the_task() {
+        let csv = Csv::parse("a,b\n,0.5\n2,1.25\n", b',', true).unwrap();
+        assert_eq!(
+            detect_task(&csv.allow_missing(true), None),
+            Task::Regression
+        );
     }
 }

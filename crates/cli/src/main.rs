@@ -43,8 +43,9 @@ DEMO OPTIONS:
     --samples <N>       Rows per synthetic dataset             [default: 400]
     --folds <K>, --seed <N>
 
-The CSV reader detects the delimiter (, ; or tab) and a header row. Every model runs
-behind a standard scaler fitted on the training folds.
+The CSV reader detects the delimiter (, ; or tab) and a header row. Missing features
+(empty, NA, N/A, NaN, null, none or ?) are filled with the column median. Every model
+runs behind a standard scaler fitted on the training folds.
 ";
 
 const VISION_USAGE: &str = "\
