@@ -461,4 +461,16 @@ mod tests {
         let z = twice.transform_dataset(&data);
         assert_eq!(z.feature_names(), ["pc0", "pc1"]);
     }
+
+    #[test]
+    fn pipelines_of_invertible_steps_are_invertible() {
+        let x = Matrix::from_rows(&[[1.0, 2.0], [2.0, 1.0], [3.0, 5.0]]);
+        let data = Dataset::from(x);
+        let steps = rubigo_core::Pipeline::new(Pca::params().whiten(true), Pca::params());
+        let model = steps.fit(&data).unwrap();
+        let back = model.inverse_transform(&model.transform(data.records()));
+        for (a, b) in back.as_slice().iter().zip(data.records().as_slice()) {
+            assert!((a - b).abs() < 1e-9, "{a} {b}");
+        }
+    }
 }

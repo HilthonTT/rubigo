@@ -265,6 +265,90 @@ pub fn roc_auc(actual: &[usize], scores: &[f64]) -> f64 {
     (rank_sum - positives * (positives + 1.0) / 2.0) / (positives * negatives)
 }
 
+/// One point of a [`roc_curve`]: the rates when every record scoring at least `threshold`
+/// is called positive.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RocPoint {
+    pub threshold: f64,
+    pub false_positive_rate: f64,
+    pub true_positive_rate: f64,
+}
+
+/// `(threshold, false positives, true positives)` at every distinct score, highest first.
+fn threshold_counts(actual: &[usize], scores: &[f64]) -> Vec<(f64, usize, usize)> {
+    assert_eq!(actual.len(), scores.len(), "one score per label is needed");
+    let mut order: Vec<usize> = (0..scores.len()).collect();
+    order.sort_by(|&a, &b| scores[b].total_cmp(&scores[a]));
+    let (mut fp, mut tp) = (0, 0);
+    let mut counts = Vec::new();
+    // Tied scores cannot be told apart by a threshold, so they form one step.
+    for tied in order.chunk_by(|&a, &b| scores[a] == scores[b]) {
+        let positives = tied.iter().filter(|&&i| actual[i] == 1).count();
+        tp += positives;
+        fp += tied.len() - positives;
+        counts.push((scores[tied[0]], fp, tp));
+    }
+    counts
+}
+
+/// The ROC curve of a binary problem (label 1 is positive), from `(0, 0)` at an infinite
+/// threshold to `(1, 1)`. [`roc_auc`] is the area under it. A rate is 0 throughout if the
+/// labels have no record of its class.
+pub fn roc_curve(actual: &[usize], scores: &[f64]) -> Vec<RocPoint> {
+    let positives = actual.iter().filter(|&&a| a == 1).count();
+    let negatives = actual.len() - positives;
+    std::iter::once((f64::INFINITY, 0, 0))
+        .chain(threshold_counts(actual, scores))
+        .map(|(threshold, fp, tp)| RocPoint {
+            threshold,
+            false_positive_rate: ratio(fp, negatives),
+            true_positive_rate: ratio(tp, positives),
+        })
+        .collect()
+}
+
+/// Average precision of a binary problem (label 1 is positive): the area under the
+/// precision-recall curve, `Σ (Rₙ − Rₙ₋₁) Pₙ` over the distinct scores.
+///
+/// More telling than [`roc_auc`] when positives are rare: a random ranking scores the
+/// share of positives rather than ½. Returns 0 without positives.
+pub fn average_precision(actual: &[usize], scores: &[f64]) -> f64 {
+    let positives = actual.iter().filter(|&&a| a == 1).count();
+    let mut previous = 0;
+    threshold_counts(actual, scores)
+        .into_iter()
+        .map(|(_, fp, tp)| {
+            let recall_gain = ratio(tp - previous, positives);
+            previous = tp;
+            recall_gain * ratio(tp, tp + fp)
+        })
+        .sum()
+}
+
+/// Share of records whose class is among the `k` most probable ones; `probabilities` has
+/// one row per record. Ties rank the smaller class first, as the models' predictions do.
+pub fn top_k_accuracy(actual: &[usize], probabilities: &crate::Matrix, k: usize) -> f64 {
+    assert_eq!(
+        actual.len(),
+        probabilities.rows(),
+        "one probability row per label is needed"
+    );
+    let hits = actual
+        .iter()
+        .zip(probabilities.iter_rows())
+        .filter(|&(&class, row)| {
+            row.get(class).is_some_and(|&p| {
+                let ahead = row
+                    .iter()
+                    .enumerate()
+                    .filter(|&(c, &q)| q > p || (q == p && c < class));
+                ahead.count() < k
+            })
+        })
+        .count();
+    ratio(hits, actual.len())
+}
+
 // ---------------------------------------------------------------- regression
 
 fn check_pair(actual: &[f64], predicted: &[f64]) {
@@ -293,6 +377,22 @@ pub fn mean_absolute_error(actual: &[f64], predicted: &[f64]) -> f64 {
         actual.iter().zip(predicted).map(|(a, p)| (a - p).abs()),
         actual.len(),
     )
+}
+
+/// Median of the absolute errors, which outliers cannot distort.
+pub fn median_absolute_error(actual: &[f64], predicted: &[f64]) -> f64 {
+    check_pair(actual, predicted);
+    let mut errors: Vec<f64> = actual
+        .iter()
+        .zip(predicted)
+        .map(|(a, p)| (a - p).abs())
+        .collect();
+    errors.sort_by(f64::total_cmp);
+    match errors.len() {
+        0 => 0.0,
+        n if n % 2 == 1 => errors[n / 2],
+        n => errors[n / 2 - 1] / 2.0 + errors[n / 2] / 2.0,
+    }
 }
 
 /// Coefficient of determination: 1 is perfect, 0 is no better than predicting the mean.
@@ -394,6 +494,33 @@ pub fn adjusted_rand_index(a: &[usize], b: &[usize]) -> f64 {
     } else {
         (index - expected) / (max - expected)
     }
+}
+
+/// Normalised mutual information between two labellings: how much knowing one tells about
+/// the other, divided by the mean of their entropies (1: identical up to renaming, 0:
+/// independent). Unlike [`adjusted_rand_index`] it is not corrected for chance, so many
+/// small clusters score above 0 even at random.
+pub fn normalized_mutual_information(a: &[usize], b: &[usize]) -> f64 {
+    assert_eq!(a.len(), b.len(), "both labellings need the same length");
+    let n = a.len() as f64;
+    let counts = |labels: &[usize]| {
+        let mut counts = vec![0usize; labels.iter().max().map_or(0, |m| m + 1)];
+        labels.iter().for_each(|&l| counts[l] += 1);
+        counts
+    };
+    let entropy = |counts: &[usize]| -> f64 {
+        let shares = counts.iter().filter(|&&c| c > 0).map(|&c| c as f64 / n);
+        shares.map(|p| -p * p.ln()).sum()
+    };
+    let (ca, cb) = (counts(a), counts(b));
+    let joint: Vec<usize> = a.iter().zip(b).map(|(x, y)| x * cb.len() + y).collect();
+    let (ha, hb) = (entropy(&ca), entropy(&cb));
+    if ha + hb == 0.0 {
+        return 1.0; // one cluster each
+    }
+    // I(a; b) = H(a) + H(b) − H(a, b); rounding can leave it just below 0.
+    let information = (ha + hb - entropy(&counts(&joint))).max(0.0);
+    (2.0 * information / (ha + hb)).min(1.0)
 }
 
 #[cfg(test)]
@@ -549,5 +676,73 @@ mod tests {
     fn log_loss_accepts_a_class_the_model_never_saw() {
         let p = crate::Matrix::from_rows(&[[0.5, 0.5]]);
         assert!((log_loss(&[2], &p) + 1e-15f64.ln()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn ranking_metrics_match_known_values() {
+        // The example of scikit-learn's documentation.
+        let (y, s) = ([0, 0, 1, 1], [0.1, 0.4, 0.35, 0.8]);
+        assert!((average_precision(&y, &s) - 0.8333333333333333).abs() < 1e-12);
+        let curve: Vec<(f64, f64)> = roc_curve(&y, &s)
+            .iter()
+            .map(|p| (p.false_positive_rate, p.true_positive_rate))
+            .collect();
+        assert_eq!(
+            curve,
+            [(0.0, 0.0), (0.0, 0.5), (0.5, 0.5), (0.5, 1.0), (1.0, 1.0)]
+        );
+        // All tied: precision is the share of positives.
+        assert_eq!(average_precision(&[0, 1, 0, 0], &[0.5; 4]), 0.25);
+        assert_eq!(average_precision(&[0, 0], &[0.1, 0.2]), 0.0);
+    }
+
+    #[test]
+    fn roc_auc_is_the_area_under_the_curve() {
+        let mut rng = crate::Rng::new(3);
+        let y: Vec<usize> = (0..200).map(|_| rng.below(2)).collect();
+        // Rounded, so that there are ties.
+        let s: Vec<f64> = y
+            .iter()
+            .map(|&c| (rng.gaussian(c as f64, 1.0) * 4.0).round())
+            .collect();
+        let area: f64 = roc_curve(&y, &s)
+            .windows(2)
+            .map(|w| {
+                (w[1].false_positive_rate - w[0].false_positive_rate)
+                    * (w[1].true_positive_rate + w[0].true_positive_rate)
+                    / 2.0
+            })
+            .sum();
+        assert!((area - roc_auc(&y, &s)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn top_k_accuracy_counts_near_misses() {
+        let p = crate::Matrix::from_rows(&[[0.5, 0.3, 0.2], [0.4, 0.4, 0.2], [0.1, 0.2, 0.7]]);
+        let y = [1, 1, 0];
+        assert_eq!(top_k_accuracy(&y, &p, 1), 0.0);
+        assert_eq!(top_k_accuracy(&y, &p, 2), 2.0 / 3.0);
+        assert_eq!(top_k_accuracy(&y, &p, 3), 1.0);
+        assert_eq!(top_k_accuracy(&[5], &p.select_rows(&[0]), 3), 0.0);
+    }
+
+    #[test]
+    fn median_absolute_error_ignores_outliers() {
+        assert_eq!(
+            median_absolute_error(&[1.0, 2.0, 3.0], &[1.0, 3.0, 1e9]),
+            1.0
+        );
+        assert_eq!(median_absolute_error(&[1.0, 2.0], &[2.0, 5.0]), 2.0);
+        assert_eq!(median_absolute_error(&[], &[]), 0.0);
+    }
+
+    #[test]
+    fn normalized_mutual_information_ignores_names() {
+        let a = [0, 0, 1, 1];
+        assert!((normalized_mutual_information(&a, &[1, 1, 0, 0]) - 1.0).abs() < 1e-12);
+        assert!(normalized_mutual_information(&a, &[0, 1, 0, 1]).abs() < 1e-12);
+        // Splitting a cluster: I = ln 2, H = ln 2 and 1.5 ln 2, so 1 / 1.25.
+        assert!((normalized_mutual_information(&a, &[0, 0, 1, 2]) - 0.8).abs() < 1e-12);
+        assert_eq!(normalized_mutual_information(&[0, 0], &[3, 3]), 1.0);
     }
 }

@@ -31,8 +31,8 @@ impl CrossValidation {
 
 /// Fits `params` on `k − 1` folds and scores it on the remaining one, `k` times.
 ///
-/// The dataset is not shuffled: shuffle it first if its records are ordered (e.g. by
-/// class). `score` receives the fitted model and the validation fold.
+/// The dataset is not shuffled: shuffle it first if its records are ordered, or use
+/// [`stratified_cross_validate`] if they are ordered by class. `score` receives the fitted model and the validation fold.
 pub fn cross_validate<T, P>(
     params: &P,
     dataset: &Dataset<T>,
@@ -43,14 +43,42 @@ where
     T: Clone,
     P: Fit<T>,
 {
-    if k < 2 || k > dataset.nsamples() {
+    check_folds(k, dataset.nsamples())?;
+    score_folds(params, &dataset.fold(k), score)
+}
+
+/// Like [`cross_validate`], but for classification with [stratified
+/// folds](Dataset::stratified_fold): every fold has the class shares of the whole dataset,
+/// so rare classes are neither missing from a training part nor from a validation part
+/// (given at least `k` records each), and records sorted by class need no shuffling.
+pub fn stratified_cross_validate<P>(
+    params: &P,
+    dataset: &Dataset<usize>,
+    k: usize,
+    score: impl Fn(&P::Object, &Dataset<usize>) -> f64,
+) -> Result<CrossValidation>
+where
+    P: Fit<usize>,
+{
+    check_folds(k, dataset.nsamples())?;
+    score_folds(params, &dataset.stratified_fold(k), score)
+}
+
+fn check_folds(k: usize, n: usize) -> Result<()> {
+    if k < 2 || k > n {
         return Err(Error::invalid_parameter(format!(
-            "k-fold needs 2 ≤ k ≤ {} (the number of records), got {k}",
-            dataset.nsamples()
+            "k-fold needs 2 ≤ k ≤ {n} (the number of records), got {k}"
         )));
     }
-    let scores = dataset
-        .fold(k)
+    Ok(())
+}
+
+fn score_folds<T, P: Fit<T>>(
+    params: &P,
+    folds: &[(Dataset<T>, Dataset<T>)],
+    score: impl Fn(&P::Object, &Dataset<T>) -> f64,
+) -> Result<CrossValidation> {
+    let scores = folds
         .iter()
         .map(|(train, valid)| params.fit(train).map(|model| score(&model, valid)))
         .collect::<Result<Vec<_>>>()?;

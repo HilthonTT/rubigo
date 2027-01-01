@@ -22,13 +22,15 @@ pub struct Csv {
     rows: Vec<Vec<String>>,
     /// The file line each row came from, for error messages.
     lines: Vec<usize>,
+    /// Whether features may have gaps, read as NaN.
+    allow_missing: bool,
 }
 
 impl Csv {
     /// Reads a file. The format is taken from the first line that is not blank or a
     /// `#` comment: the delimiter is `;` or a tab if that line contains one and no comma
-    /// (outside quotes), otherwise `,`. A first line with any cell that is neither empty nor
-    /// a number is a header.
+    /// (outside quotes), otherwise `,`. A first line with any cell that is neither a number
+    /// nor a missing value (see [`Csv::allow_missing`]) is a header.
     pub fn read(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
         let text = std::fs::read_to_string(path)
@@ -46,7 +48,7 @@ impl Csv {
             Some(record) => record?
                 .cells
                 .iter()
-                .any(|c| !c.is_empty() && c.parse::<f64>().is_err()),
+                .any(|c| !is_missing(c) && c.parse::<f64>().is_err()),
             None => false,
         };
         Self::parse(text, delimiter, has_header)
@@ -91,7 +93,25 @@ impl Csv {
             header,
             rows,
             lines,
+            allow_missing: false,
         })
+    }
+
+    /// Whether features may have missing values (default: no, they are an error). If so,
+    /// an empty cell, `NA`, `N/A`, `NaN`, `null`, `none` or `?`, in any case, becomes NaN,
+    /// which `SimpleImputer` from `rubigo-preprocessing` fills in. Targets must always be
+    /// present.
+    ///
+    /// ```
+    /// # use rubigo_core::csv::Csv;
+    /// let csv = Csv::parse("a,b,y\n1,,0\nNA,4,1\n", b',', true).unwrap();
+    /// assert!(csv.regression(None).is_err());
+    /// let data = csv.allow_missing(true).regression(None).unwrap();
+    /// assert!(data.records()[(0, 1)].is_nan() && data.records()[(1, 0)].is_nan());
+    /// ```
+    pub fn allow_missing(mut self, allow: bool) -> Self {
+        self.allow_missing = allow;
+        self
     }
 
     pub fn header(&self) -> &[String] {
@@ -130,7 +150,11 @@ impl Csv {
         let mut data = Vec::with_capacity(self.rows.len() * cols.len());
         for (row, line) in self.rows.iter().zip(&self.lines) {
             for &c in &cols {
-                data.push(parse_number(&row[c], *line, &self.header[c])?);
+                data.push(if self.allow_missing && is_missing(&row[c]) {
+                    f64::NAN
+                } else {
+                    parse_number(&row[c], *line, &self.header[c])?
+                });
             }
         }
         Ok(Matrix::new(self.rows.len(), cols.len(), data))
@@ -195,6 +219,12 @@ impl Csv {
             .with_feature_names(self.feature_names(Some(t)))
             .with_target_names(names))
     }
+}
+
+/// Whether a cell stands for a missing value.
+fn is_missing(cell: &str) -> bool {
+    const MARKERS: [&str; 7] = ["", "na", "n/a", "nan", "null", "none", "?"];
+    MARKERS.iter().any(|m| cell.eq_ignore_ascii_case(m))
 }
 
 fn parse_number(cell: &str, line: usize, column: &str) -> Result<f64> {
@@ -473,5 +503,24 @@ mod tests {
         let csv = Csv::parse("a,b\n1,x\n2,\n", b',', true).unwrap();
         let err = csv.classification(None).unwrap_err().to_string();
         assert!(err.contains("line 3: missing value in column `b`"), "{err}");
+    }
+
+    #[test]
+    fn missing_features_become_nan_only_when_allowed() {
+        let csv = Csv::parse("a,b,y\n1,,0\nn/a,?,1\n3,4,1\n", b',', true).unwrap();
+        assert!(csv.unlabeled().is_err());
+        let csv = csv.allow_missing(true);
+        let data = csv.classification(None).unwrap();
+        let missing: Vec<bool> = data
+            .records()
+            .as_slice()
+            .iter()
+            .map(|v| v.is_nan())
+            .collect();
+        assert_eq!(missing, [false, true, true, true, false, false]);
+        // A target must be there, and other text is still an error.
+        assert!(csv.regression(Some("b")).is_err());
+        let text = Csv::parse("a,y\nhello,0\n", b',', true).unwrap();
+        assert!(text.allow_missing(true).regression(None).is_err());
     }
 }

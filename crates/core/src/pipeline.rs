@@ -9,7 +9,7 @@
 use crate::dataset::Dataset;
 use crate::error::Result;
 use crate::matrix::Matrix;
-use crate::traits::{Fit, Predict, PredictProba, Transformer};
+use crate::traits::{Fit, InverseTransformer, Predict, PredictProba, Transformer};
 
 /// Unfitted: fits `first`, transforms the data with it, then fits `second` on the result.
 #[derive(Clone, Debug)]
@@ -76,6 +76,14 @@ impl<A: Transformer, B: Transformer> Transformer for FittedPipeline<A, B> {
             .second
             .output_names(first.as_deref().unwrap_or(input_names));
         second.or(first)
+    }
+}
+
+/// Undoes the steps in reverse order.
+impl<A: InverseTransformer, B: InverseTransformer> InverseTransformer for FittedPipeline<A, B> {
+    fn inverse_transform(&self, records: &Matrix) -> Matrix {
+        self.first
+            .inverse_transform(&self.second.inverse_transform(records))
     }
 }
 

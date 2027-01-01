@@ -243,6 +243,33 @@ impl Dataset<usize> {
             .unwrap_or_else(|| c.to_string())
     }
 
+    /// Like [`Dataset::fold`], but every fold has (almost) the same share of each class as
+    /// the whole dataset: the counts of a class differ by at most one between folds. The
+    /// records may therefore be sorted by class.
+    ///
+    /// # Panics
+    ///
+    /// If `k < 2` or `k` is larger than the number of records.
+    pub fn stratified_fold(&self, k: usize) -> Vec<(Self, Self)> {
+        let n = self.nsamples();
+        assert!(k >= 2 && k <= n, "k-fold needs 2 ≤ k ≤ {n}, got {k}");
+        // Deal the records out class by class, like cards. Going on with the next fold at
+        // each new class also keeps the fold sizes within one of each other.
+        let mut by_class: Vec<usize> = (0..n).collect();
+        by_class.sort_by_key(|&i| self.targets[i]);
+        let mut fold_of = vec![0; n];
+        for (position, &i) in by_class.iter().enumerate() {
+            fold_of[i] = position % k;
+        }
+        (0..k)
+            .map(|f| {
+                let (valid, train): (Vec<usize>, Vec<usize>) =
+                    (0..n).partition(|&i| fold_of[i] == f);
+                (self.select(&train), self.select(&valid))
+            })
+            .collect()
+    }
+
     /// Like [`Dataset::train_test_split`], but keeps each class's share the same in both parts.
     pub fn stratified_split(&self, test_ratio: f64, rng: &mut Rng) -> (Self, Self) {
         let mut train = Vec::new();
@@ -317,5 +344,24 @@ mod tests {
         assert_eq!(toy().feature_names(), vec!["x0", "x1"]);
         let named = toy().with_feature_names(["a", "b"]);
         assert_eq!(named.feature_names(), vec!["a", "b"]);
+    }
+
+    #[test]
+    fn stratified_folds_share_out_every_class() {
+        // Sorted by class: 7 of class 0, 5 of class 1, 3 of class 2.
+        let targets: Vec<usize> = [vec![0; 7], vec![1; 5], vec![2; 3]].concat();
+        let data = Dataset::new(Matrix::from_fn(15, 1, |r, _| r as f64), targets);
+        let folds = data.stratified_fold(3);
+        let mut seen = Vec::new();
+        for (train, valid) in &folds {
+            assert_eq!((train.nsamples(), valid.nsamples()), (10, 5));
+            let counts = valid.class_counts();
+            assert!((2..=3).contains(&counts[0]), "{counts:?}");
+            assert!((1..=2).contains(&counts[1]), "{counts:?}");
+            assert_eq!(counts[2], 1);
+            seen.extend(valid.records().as_slice().iter().map(|&v| v as usize));
+        }
+        seen.sort_unstable();
+        assert_eq!(seen, (0..15).collect::<Vec<_>>());
     }
 }
