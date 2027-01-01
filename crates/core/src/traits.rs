@@ -50,11 +50,23 @@ pub trait PredictProba {
 pub trait Transformer {
     fn transform(&self, records: &Matrix) -> Matrix;
 
-    /// Transforms a dataset's records and keeps its targets.
+    /// The names of the output columns, given those of the input columns. `None`, the
+    /// default, means that each column is still the same feature, as after scaling.
+    /// Transformers that build new features override it.
+    fn output_names(&self, _input_names: &[String]) -> Option<Vec<String>> {
+        None
+    }
+
+    /// Transforms a dataset's records and keeps its targets. The features are renamed
+    /// according to [`output_names`](Self::output_names).
     fn transform_dataset<T: Clone>(&self, dataset: &Dataset<T>) -> Dataset<T> {
-        dataset
+        let transformed = dataset
             .clone()
-            .with_records(self.transform(dataset.records()))
+            .with_records(self.transform(dataset.records()));
+        match self.output_names(&dataset.feature_names()) {
+            Some(names) => transformed.with_feature_names(names),
+            None => transformed,
+        }
     }
 }
 

@@ -233,6 +233,10 @@ impl Transformer for OneHotEncoder {
         self.try_transform(records)
             .unwrap_or_else(|e| panic!("OneHotEncoder::transform: {e}"))
     }
+
+    fn output_names(&self, input_names: &[String]) -> Option<Vec<String>> {
+        Some(self.feature_names(input_names))
+    }
 }
 
 #[cfg(test)]
@@ -344,5 +348,16 @@ mod tests {
     #[should_panic(expected = "expected 3 input feature names")]
     fn feature_names_checks_the_length() {
         fit(OneHotEncoder::params().columns([0])).feature_names(&["a"]);
+    }
+
+    #[test]
+    fn transformed_datasets_get_the_encoded_names() {
+        let data = Dataset::from(Matrix::from_rows(&[[3.0, 0.5], [1.0, 1.5]]))
+            .with_feature_names(["colour", "size"]);
+        let encoder = OneHotEncoder::params().columns([0]).fit(&data).unwrap();
+        assert_eq!(
+            encoder.transform_dataset(&data).feature_names(),
+            ["colour_1", "colour_3", "size"]
+        );
     }
 }

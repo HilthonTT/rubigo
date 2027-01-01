@@ -223,6 +223,11 @@ impl Transformer for Pca {
         }
         out
     }
+
+    /// `pc0`, `pc1`, …: every output column mixes all the input features.
+    fn output_names(&self, _input_names: &[String]) -> Option<Vec<String>> {
+        Some((0..self.n_components()).map(|i| format!("pc{i}")).collect())
+    }
 }
 
 impl InverseTransformer for Pca {
@@ -438,5 +443,22 @@ mod tests {
         for r in 0..4 {
             assert!(z[(r, 3)].abs() < 1e-9, "{}", z[(r, 3)]);
         }
+    }
+
+    #[test]
+    fn transformed_datasets_do_not_keep_the_old_feature_names() {
+        use rubigo_core::Pipeline;
+
+        let x = Matrix::from_rows(&[[1.0, 2.0], [2.0, 1.0], [3.0, 5.0]]);
+        let data = Dataset::from(x).with_feature_names(["age", "income"]);
+        let pca = Pca::params().fit(&data).unwrap();
+        assert_eq!(pca.transform_dataset(&data).feature_names(), ["pc0", "pc1"]);
+
+        // A pipeline names its output like its last renaming step.
+        let twice = Pipeline::new(Pca::params().whiten(true), Pca::params())
+            .fit(&data)
+            .unwrap();
+        let z = twice.transform_dataset(&data);
+        assert_eq!(z.feature_names(), ["pc0", "pc1"]);
     }
 }

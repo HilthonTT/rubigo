@@ -227,7 +227,14 @@ impl Tensor {
 
     /// `self ^ p` elementwise for a constant exponent `p`.
     pub fn powf(&self, p: f64) -> Tensor {
-        self.unary("powf", |x| x.powf(p), move |x, _| p * x.powf(p - 1.0))
+        self.unary(
+            "powf",
+            |x| x.powf(p),
+            move |x, _| {
+                // x⁰ is constant; the formula would give 0 · ∞ = NaN at x = 0.
+                if p == 0.0 { 0.0 } else { p * x.powf(p - 1.0) }
+            },
+        )
     }
 
     // ------------------------------------------------------------------ elementwise functions
@@ -296,6 +303,9 @@ impl Tensor {
             |x| 0.5 * x * (1.0 + (SQRT_2_OVER_PI * (x + GELU_COEFF * x * x * x)).tanh()),
             |x, _| {
                 let t = (SQRT_2_OVER_PI * (x + GELU_COEFF * x * x * x)).tanh();
+                if t.abs() == 1.0 {
+                    return 0.5 * (1.0 + t); // saturated; x² below could overflow to 0 · ∞
+                }
                 0.5 * (1.0 + t)
                     + 0.5 * x * (1.0 - t * t) * SQRT_2_OVER_PI * (1.0 + 3.0 * GELU_COEFF * x * x)
             },

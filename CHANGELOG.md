@@ -115,6 +115,22 @@ All notable changes to this project are documented here. The format follows
 - `Predictor` has a new required method, `logit_gradient`, used by the heat maps.
 
 ### Fixed
+- `ConfusionMatrix` macro averages (and so balanced accuracy) ignore classes that occur neither
+  as a label nor as a prediction. A gap in the label numbers counted as a class scoring 0, so
+  perfect predictions of the labels 0 and 2 had a macro F1 of 0.67.
+- `log_loss` no longer panics on a class the model never saw, which happens when a
+  cross-validation fold holds every record of a class.
+- Datasets transformed by `Pca`, `RandomProjection`, `OneHotEncoder` or `PolynomialFeatures` are
+  given new feature names (`pc0`, `colour_1`, …). They kept the names of the input columns when
+  the number of columns happened to be the same. The names come from the new
+  `Transformer::output_names`.
+- `GaussianMixture::predict_proba` returned NaN for records extremely far from every component.
+- `Dbscan` with the cosine distance did not count a zero vector as its own neighbour.
+- `BernoulliNb` without a binarize threshold panics when asked to predict values other than 0
+  and 1, which it already rejected when fitting, instead of returning meaningless probabilities.
+- `LinearSvc` breaks ties in favour of the smallest class like every other model.
+- Autograd: the gradients of `powf(0.0)` at 0 and of `gelu` at huge inputs are no longer NaN, and
+  `clip_grad_norm` no longer sets gradients to 0 when their squares overflow.
 - `predict --explain DIR` numbers the heat maps of images that share a file name instead of
   overwriting them, and `predict --json` prints nothing instead of half an array when an image
   cannot be read.

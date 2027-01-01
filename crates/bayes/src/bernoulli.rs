@@ -81,11 +81,7 @@ impl Fit<usize> for BernoulliNbParams {
         let n_classes = check_dataset(dataset, self.priors.as_deref())?;
         if self.binarize.is_none() {
             ensure!(
-                dataset
-                    .records()
-                    .as_slice()
-                    .iter()
-                    .all(|&x| x == 0.0 || x == 1.0),
+                is_binary(dataset.records()),
                 "without a binarize threshold the records must be 0 or 1"
             );
         }
@@ -110,6 +106,10 @@ impl Fit<usize> for BernoulliNbParams {
             feature_log_neg_prob,
         })
     }
+}
+
+fn is_binary(records: &Matrix) -> bool {
+    records.as_slice().iter().all(|&x| x == 0.0 || x == 1.0)
 }
 
 fn binary(x: f64, threshold: Option<f64>) -> f64 {
@@ -141,8 +141,17 @@ impl BernoulliNb {
 
     /// `ln P(class) + ln P(record | class)` for every record and class; records are
     /// binarized with the fitted threshold first.
+    ///
+    /// # Panics
+    ///
+    /// If `records` has the wrong number of features or, for a model fitted without a
+    /// binarize threshold, a value other than 0 and 1. So do the predictions.
     pub fn joint_log_likelihood(&self, records: &Matrix) -> Matrix {
         assert_features(records, self.n_features());
+        assert!(
+            self.binarize.is_some() || is_binary(records),
+            "without a binarize threshold the records must be 0 or 1"
+        );
         Matrix::from_fn(records.rows(), self.n_classes(), |r, c| {
             let prior = self.class_log_prior[c];
             if prior == f64::NEG_INFINITY {
@@ -322,5 +331,16 @@ mod tests {
     fn wrong_feature_count_panics() {
         let model = BernoulliNb::params().fit(&toy()).unwrap();
         model.predict(&Matrix::zeros(1, 1));
+    }
+
+    #[test]
+    #[should_panic(expected = "must be 0 or 1")]
+    fn predicting_non_binary_records_without_a_threshold_panics() {
+        let x = Matrix::from_rows(&[[0.0, 1.0], [1.0, 0.0]]);
+        let model = BernoulliNb::params()
+            .binarize(None)
+            .fit(&Dataset::new(x, vec![0, 1]))
+            .unwrap();
+        model.predict(&Matrix::from_rows(&[[50.0, -3.0]]));
     }
 }

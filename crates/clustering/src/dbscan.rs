@@ -88,7 +88,9 @@ impl<T> Fit<T> for DbscanParams {
         let n = x.rows();
         let neighbours: Vec<Vec<usize>> = parallel_map(n, |i| {
             (0..n)
-                .filter(|&j| self.distance.distance(x.row(i), x.row(j)) <= self.eps)
+                // A record is always its own neighbour, although the cosine distance of a
+                // zero vector to itself is 1.
+                .filter(|&j| j == i || self.distance.distance(x.row(i), x.row(j)) <= self.eps)
                 .collect()
         });
         let is_core: Vec<bool> = neighbours
@@ -321,5 +323,17 @@ mod tests {
         ));
         let inf = Dataset::from(Matrix::from_rows(&[[f64::INFINITY]]));
         assert!(Dbscan::params().fit(&inf).is_err());
+    }
+
+    #[test]
+    fn a_zero_vector_is_its_own_neighbour_under_cosine_distance() {
+        let x = Matrix::from_rows(&[[0.0, 0.0], [1.0, 0.0]]);
+        let model = Dbscan::params()
+            .distance(Distance::Cosine)
+            .eps(0.1)
+            .min_points(1)
+            .fit(&Dataset::from(x))
+            .unwrap();
+        assert_eq!(model.labels(), [Some(0), Some(1)]);
     }
 }

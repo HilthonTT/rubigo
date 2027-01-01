@@ -215,6 +215,11 @@ impl Transformer for RandomProjection {
         assert_features(records, self.n_features());
         records.matmul(&self.components.transpose())
     }
+
+    /// `rp0`, `rp1`, …: every output column mixes all the input features.
+    fn output_names(&self, _input_names: &[String]) -> Option<Vec<String>> {
+        Some((0..self.n_components()).map(|i| format!("rp{i}")).collect())
+    }
 }
 
 #[cfg(test)]

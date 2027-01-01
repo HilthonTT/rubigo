@@ -349,7 +349,9 @@ impl Predict<usize> for LinearSvc {
                 if let [value] = values {
                     return self.classes[usize::from(*value > 0.0)];
                 }
+                // Reversed, so that ties go to the smaller label as in the other models.
                 let best = (0..values.len())
+                    .rev()
                     .max_by(|&a, &b| values[a].total_cmp(&values[b]))
                     .expect("at least three classes");
                 self.classes[best]
@@ -508,5 +510,17 @@ mod tests {
             .fit(&make_blobs(20, 2, 2, 1.0, 1))
             .unwrap();
         model.predict(&Matrix::zeros(1, 1));
+    }
+
+    #[test]
+    fn ties_go_to_the_smallest_label() {
+        let model = LinearSvc {
+            classes: vec![0, 1, 2],
+            weights: Matrix::zeros(3, 1),
+            intercepts: vec![0.0; 3],
+            n_iter: vec![1; 3],
+            converged: true,
+        };
+        assert_eq!(model.predict(&Matrix::from_rows(&[[1.0]])), [0]);
     }
 }

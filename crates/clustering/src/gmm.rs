@@ -375,6 +375,13 @@ impl Mixture {
         for i in 0..x.rows() {
             let row = log_prob.row_mut(i);
             let max = row.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            if max == f64::NEG_INFINITY {
+                // So far from every component that each density underflows to zero (or its
+                // distance overflows): the record says nothing, so only the weights are left.
+                row.copy_from_slice(&self.weights);
+                densities.push(max);
+                continue;
+            }
             let norm = max + row.iter().map(|v| (v - max).exp()).sum::<f64>().ln();
             for v in row.iter_mut() {
                 *v = (*v - norm).exp();
@@ -501,8 +508,8 @@ impl Predict<usize> for GaussianMixture {
     /// The component with the highest posterior probability for each record.
     fn predict(&self, records: &Matrix) -> Vec<usize> {
         assert_features(records, self.mixture.means.cols());
-        let log_prob = self.mixture.weighted_log_prob(records);
-        log_prob
+        let (_, responsibilities) = self.mixture.log_densities(records);
+        responsibilities
             .iter_rows()
             .map(|row| {
                 row.iter()
@@ -690,5 +697,16 @@ mod tests {
             GaussianMixture::params().reg_covar(0.0).fit(&same),
             Err(Error::Linalg(_))
         ));
+    }
+
+    #[test]
+    fn records_beyond_every_component_get_the_mixing_weights() {
+        let data = make_blobs(60, 2, 2, 0.3, 1);
+        let model = GaussianMixture::params()
+            .n_components(2)
+            .fit(&data)
+            .unwrap();
+        let proba = model.predict_proba(&Matrix::from_rows(&[[1e200, 1e200]]));
+        assert_eq!(proba.row(0), model.weights());
     }
 }

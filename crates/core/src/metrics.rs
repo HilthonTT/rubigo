@@ -128,11 +128,16 @@ impl ConfusionMatrix {
         }
     }
 
+    /// Averages over the classes that occur as a label or a prediction. A class with
+    /// neither (a gap in the label numbers) has no score, which is not a score of 0.
     fn macro_average(&self, metric: fn(&Self, usize) -> f64) -> f64 {
-        if self.classes == 0 {
-            return 0.0;
-        }
-        (0..self.classes).map(|c| metric(self, c)).sum::<f64>() / self.classes as f64
+        let occurs =
+            |c: usize| (0..self.classes).any(|o| self.count(c, o) > 0 || self.count(o, c) > 0);
+        let scores: Vec<f64> = (0..self.classes)
+            .filter(|&c| occurs(c))
+            .map(|c| metric(self, c))
+            .collect();
+        mean(scores.iter().copied(), scores.len())
     }
 
     pub fn render(&self, labels: &[String]) -> String {
@@ -204,7 +209,8 @@ pub fn accuracy(actual: &[usize], predicted: &[usize]) -> f64 {
 }
 
 /// Mean negative log-likelihood of the true classes; `probabilities` has one row per
-/// record and one column per class. Probabilities are clipped to `[1e-15, 1]`.
+/// record and one column per class. Probabilities are clipped to `[1e-15, 1]`. A label
+/// without a column, a class the model never saw in training, has probability 0.
 pub fn log_loss(actual: &[usize], probabilities: &crate::Matrix) -> f64 {
     assert_eq!(
         actual.len(),
@@ -217,7 +223,10 @@ pub fn log_loss(actual: &[usize], probabilities: &crate::Matrix) -> f64 {
     let total: f64 = actual
         .iter()
         .enumerate()
-        .map(|(i, &c)| -probabilities[(i, c)].clamp(1e-15, 1.0).ln())
+        .map(|(i, &c)| {
+            let p = probabilities.row(i).get(c).copied().unwrap_or(0.0);
+            -p.clamp(1e-15, 1.0).ln()
+        })
         .sum();
     total / actual.len() as f64
 }
@@ -521,5 +530,24 @@ mod tests {
         for line in lines.take(2) {
             assert_eq!(line.chars().count(), header.chars().count(), "{line}");
         }
+    }
+
+    #[test]
+    fn macro_averages_skip_classes_that_never_occur() {
+        // Labels 0 and 2 only: class 1 must not count as a class scoring 0.
+        let cm = ConfusionMatrix::from_predictions(&[0, 2, 2], &[0, 2, 2]);
+        assert_eq!(cm.macro_f1(), 1.0);
+        assert_eq!(cm.macro_recall(), 1.0);
+        assert_eq!(cm.macro_precision(), 1.0);
+        // A class that is predicted but never correct still counts.
+        let cm = ConfusionMatrix::from_predictions(&[0, 0], &[0, 1]);
+        assert_eq!(cm.macro_precision(), 0.5);
+        assert_eq!(ConfusionMatrix::new(3).macro_f1(), 0.0);
+    }
+
+    #[test]
+    fn log_loss_accepts_a_class_the_model_never_saw() {
+        let p = crate::Matrix::from_rows(&[[0.5, 0.5]]);
+        assert!((log_loss(&[2], &p) + 1e-15f64.ln()).abs() < 1e-9);
     }
 }

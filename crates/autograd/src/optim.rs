@@ -43,22 +43,27 @@ pub trait Optimizer {
 /// `torch.nn.utils.clip_grad_norm_`. Returns the norm before clipping.
 pub fn clip_grad_norm(parameters: &[Tensor], max_norm: f64) -> f64 {
     let grads: Vec<Option<Vec<f64>>> = parameters.iter().map(Tensor::grad).collect();
-    let norm = grads
-        .iter()
-        .flatten()
-        .flatten()
-        .map(|g| g * g)
-        .sum::<f64>()
-        .sqrt();
-    if norm > max_norm && norm > 0.0 {
-        let scale = max_norm / norm;
-        for (p, g) in parameters.iter().zip(grads) {
+    let l2 = |unit: f64| {
+        let squares = grads.iter().flatten().flatten().map(|g| (g / unit).powi(2));
+        squares.sum::<f64>().sqrt()
+    };
+    // Measuring in units of the largest gradient keeps the squares of exploding gradients
+    // (the very case clipping is for) from overflowing; 1 is exact in the usual case.
+    let (mut unit, mut norm) = (1.0, l2(1.0));
+    if norm == f64::INFINITY {
+        let values = grads.iter().flatten().flatten();
+        unit = values.fold(0.0, |m: f64, g| m.max(g.abs()));
+        norm = l2(unit);
+    }
+    if norm * unit > max_norm && norm > 0.0 {
+        for (p, g) in parameters.iter().zip(&grads) {
             if let Some(g) = g {
-                p.set_grad(Some(g.into_iter().map(|v| v * scale).collect()));
+                let clipped = g.iter().map(|v| v / unit * (max_norm / norm)).collect();
+                p.set_grad(Some(clipped));
             }
         }
     }
-    norm
+    norm * unit
 }
 
 /// Allocates zeroed per-parameter state once.
@@ -325,5 +330,34 @@ impl Optimizer for AdamW {
 
     fn set_learning_rate(&mut self, learning_rate: f64) {
         self.learning_rate = learning_rate;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clipping_survives_gradients_whose_squares_overflow() {
+        let p = Tensor::param(vec![0.0, 0.0], &[2]);
+        for (gradient, max_norm) in [
+            ([3.0, 4.0], 1.0),
+            ([3e200, -4e200], 1.0),
+            ([3e200, 4e200], 50.0),
+        ] {
+            p.set_grad(Some(gradient.to_vec()));
+            let norm = clip_grad_norm(std::slice::from_ref(&p), max_norm);
+            assert!((norm / gradient[0].hypot(gradient[1]) - 1.0).abs() < 1e-12);
+            let g = p.grad().unwrap();
+            assert!((g[0] - 0.6 * max_norm).abs() < 1e-12 * max_norm, "{g:?}");
+            assert!(
+                (g[1].abs() - 0.8 * max_norm).abs() < 1e-12 * max_norm,
+                "{g:?}"
+            );
+        }
+        // Small gradients are left exactly as they were.
+        p.set_grad(Some(vec![0.1, 0.2]));
+        clip_grad_norm(std::slice::from_ref(&p), 1.0);
+        assert_eq!(p.grad().unwrap(), [0.1, 0.2]);
     }
 }

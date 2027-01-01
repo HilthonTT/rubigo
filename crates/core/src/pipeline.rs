@@ -69,6 +69,14 @@ impl<A: Transformer, B: Transformer> Transformer for FittedPipeline<A, B> {
     fn transform(&self, records: &Matrix) -> Matrix {
         self.second.transform(&self.first.transform(records))
     }
+
+    fn output_names(&self, input_names: &[String]) -> Option<Vec<String>> {
+        let first = self.first.output_names(input_names);
+        let second = self
+            .second
+            .output_names(first.as_deref().unwrap_or(input_names));
+        second.or(first)
+    }
 }
 
 #[cfg(test)]

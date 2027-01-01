@@ -192,6 +192,10 @@ impl Transformer for PolynomialFeatures {
         }
         out
     }
+
+    fn output_names(&self, input_names: &[String]) -> Option<Vec<String>> {
+        Some(self.feature_names(input_names))
+    }
 }
 
 #[cfg(test)]

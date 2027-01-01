@@ -249,3 +249,14 @@ fn reused_inputs_and_composite_expressions() {
         &[x],
     );
 }
+
+#[test]
+fn gradients_stay_finite_where_the_formula_is_zero_times_infinity() {
+    let x = Tensor::param(vec![0.0, 2.0], &[2]);
+    x.powf(0.0).sum().backward();
+    assert_eq!(x.grad().unwrap(), [0.0, 0.0]);
+
+    let x = Tensor::param(vec![1e160, -1e160], &[2]);
+    x.gelu().sum().backward();
+    assert_eq!(x.grad().unwrap(), [1.0, 0.0]);
+}
