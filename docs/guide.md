@@ -100,7 +100,7 @@ statistics from the validation fold.
 ## Model selection
 
 ```rust
-use rubigo::model_selection::{cross_validate, grid_search};
+use rubigo::model_selection::{cross_validate, grid_search, stratified_cross_validate};
 use rubigo::metrics::accuracy;
 use rubigo::neighbors::KNeighborsClassifier;
 
@@ -109,15 +109,18 @@ let score = |model: &KNeighborsClassifier, valid: &Dataset<usize>| {
 };
 let cv = cross_validate(&KNeighborsClassifier::params().k(7), &data, 5, score)?;
 println!("{:.3} ± {:.3}", cv.mean(), cv.std());
+// For classes that are rare or sorted: the same share of each class in every fold.
+let cv = stratified_cross_validate(&KNeighborsClassifier::params().k(7), &data, 5, score)?;
 
 let candidates = (1..=15).step_by(2).map(|k| KNeighborsClassifier::params().k(k)).collect();
 let ranked = grid_search(candidates, &data, 5, score)?; // best first
 ```
 
 Metrics (`rubigo::metrics`): `accuracy`, `ConfusionMatrix` (precision, recall, F1, macro
-averages, Matthews correlation, a printable table), `log_loss`, `roc_auc`, `mean_squared_error`,
-`root_mean_squared_error`, `mean_absolute_error`, `r2_score`, `silhouette_score` and
-`adjusted_rand_index`.
+averages, Matthews correlation, a printable table), `log_loss`, `top_k_accuracy`, `roc_auc`,
+`roc_curve`, `average_precision`, `mean_squared_error`, `root_mean_squared_error`,
+`mean_absolute_error`, `median_absolute_error`, `r2_score`, `silhouette_score`,
+`adjusted_rand_index` and `normalized_mutual_information`.
 
 ## The algorithm crates
 
@@ -129,8 +132,9 @@ Defaults follow scikit-learn where it has an equivalent, so results are comparab
 - **Trees** (`rubigo::trees`): `DecisionTreeClassifier` / `Regressor` (Gini or entropy,
   depth, leaf size, feature subsampling, `render` as text, feature importances),
   `RandomForestClassifier` / `Regressor` (parallel, identical results for any thread count,
-  out-of-bag score), `GradientBoostingClassifier` / `Regressor` (Newton leaf values,
-  subsampling, training-loss history).
+  out-of-bag score; `extra_trees()` instead of `params()` for extremely randomised trees),
+  `GradientBoostingClassifier` / `Regressor` (Newton leaf values, subsampling, training-loss
+  history), `AdaBoostClassifier` (SAMME), `IsolationForest` (outlier detection; predicts `bool`).
 - **Naive Bayes** (`rubigo::bayes`): `GaussianNb` (with `update` for streaming data),
   `MultinomialNb`, `BernoulliNb`.
 - **Neighbours** (`rubigo::neighbors`): `KdTree` and `BruteForce` searchers behind the
@@ -154,7 +158,7 @@ There are two neural-network crates with different trade-offs:
 - **`rubigo-autograd`** is a define-by-run engine like PyTorch's: build any computation from
   `Tensor` operations (with NumPy broadcasting, `matmul`, reductions, softmax, …) and call
   `backward()`. It has `nn` modules (`Linear`, `Sequential`, `LayerNorm`, `Dropout`,
-  activations), `optim` (SGD with momentum and Nesterov, Adam, AdamW, gradient clipping),
+  activations), `optim` (SGD with momentum and Nesterov, Adam, AdamW, RMSprop, gradient clipping),
   `gradcheck`, and the ready-made `MlpClassifier` and `MlpRegressor`, which implement `Fit`
   and `Predict` like every other model. Use it for experiments and new architectures.
 - **`rubigo-nn`** is a layer library with hand-written, gradient-checked back-propagation,

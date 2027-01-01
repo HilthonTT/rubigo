@@ -40,6 +40,21 @@ All notable changes to this project are documented here. The format follows
   imputer, label encoder.
 - **`rubigo-autograd`:** tensors with reverse-mode automatic differentiation, modules,
   optimizers, and MLP classifier and regressor estimators.
+- **Extra Trees, AdaBoost and isolation forests** in `rubigo-trees`:
+  `RandomForestClassifier::extra_trees()` and `RandomForestRegressor::extra_trees()` grow
+  extremely randomised trees (`Splitter::Random`, also available on every other tree and forest),
+  `AdaBoostClassifier` boosts stumps with SAMME, and `IsolationForest` finds outliers.
+- **Stratified cross-validation:** `Dataset::stratified_fold` and
+  `model_selection::stratified_cross_validate`.
+- **Metrics:** `roc_curve`, `average_precision`, `top_k_accuracy`, `median_absolute_error` and
+  `normalized_mutual_information`.
+- **Missing values in CSV files:** `Csv::allow_missing` reads gaps as NaN for `SimpleImputer`.
+- A fitted `Pipeline` of invertible steps implements `InverseTransformer`.
+- **Autograd:** `silu`, `softplus` and `elu` (also as modules, and `Activation::Silu` for the
+  MLPs), the Huber loss, and the `RmsProp` optimizer.
+- **CLI:** the `extra-trees` and `adaboost` models; `fit` and `cluster` fill missing features with
+  the column median instead of stopping, and `cluster --target` also prints the normalised mutual
+  information.
 - **`rubigo`:** one crate that re-exports everything, with a Cargo feature per family.
 - **CLI:** `rubigo fit` ranks models on a CSV file by cross-validation, `rubigo cluster`
   clusters one, `rubigo demo` runs every model on synthetic datasets, `rubigo models` lists them.
@@ -111,6 +126,8 @@ All notable changes to this project are documented here. The format follows
   and the binary is `pawnet`. The models are now `models/pawnet.bin` and
   `models/ensemble/pawnet-seed<n>.bin`, and model files start with `PAWNET`; files written
   before the rename still load.
+- `rubigo fit` and `rubigo demo` cross-validate classifiers on stratified folds, so their
+  accuracies differ slightly from before.
 - The README is now a short overview; the details moved to `docs/`.
 - `Predictor` has a new required method, `logit_gradient`, used by the heat maps.
 
@@ -124,6 +141,8 @@ All notable changes to this project are documented here. The format follows
   given new feature names (`pc0`, `colour_1`, …). They kept the names of the input columns when
   the number of columns happened to be the same. The names come from the new
   `Transformer::output_names`.
+- `Csv::read` no longer takes the first row of a headerless file for a header because it contains
+  a missing-value marker such as `NA` or `?`.
 - `GaussianMixture::predict_proba` returned NaN for records extremely far from every component.
 - `Dbscan` with the cosine distance did not count a zero vector as its own neighbour.
 - `BernoulliNb` without a binarize threshold panics when asked to predict values other than 0

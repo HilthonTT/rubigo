@@ -17,7 +17,7 @@ and [CONTRIBUTING.md](../CONTRIBUTING.md).
 ```
 crates/core/           rubigo-core: Matrix, linear algebra, Dataset, traits, metrics, CSV
 crates/linear/         rubigo-linear: least squares, ridge, lasso, elastic net, logistic
-crates/trees/          rubigo-trees: decision trees, random forests, gradient boosting
+crates/trees/          rubigo-trees: decision trees, forests, boosting, outlier detection
 crates/bayes/          rubigo-bayes: naive Bayes
 crates/neighbors/      rubigo-neighbors: k-d tree, k-NN, nearest centroid
 crates/svm/            rubigo-svm: kernel SVM, SVR, linear SVM

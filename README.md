@@ -21,14 +21,14 @@ on the Rust standard library alone, with no `unsafe` code.
 |-------|------------|
 | [`rubigo-core`](crates/core) | `Matrix` and linear algebra (Cholesky, LU, QR least squares, symmetric eigendecomposition), `Dataset`, the `Fit` / `Predict` / `Transformer` traits, `Pipeline`, metrics, cross-validation, grid search, CSV loading, synthetic datasets |
 | [`rubigo-linear`](crates/linear) | ordinary least squares, ridge, lasso, elastic net (coordinate descent), multinomial logistic regression (L-BFGS) |
-| [`rubigo-trees`](crates/trees) | CART decision trees, random forests (parallel, out-of-bag score), gradient boosting for regression and classification |
+| [`rubigo-trees`](crates/trees) | CART decision trees, random forests (parallel, out-of-bag score), Extra Trees, gradient boosting for regression and classification, AdaBoost, isolation forests |
 | [`rubigo-bayes`](crates/bayes) | Gaussian, multinomial and Bernoulli naive Bayes, with incremental updates |
 | [`rubigo-neighbors`](crates/neighbors) | k-d tree, k-nearest-neighbour classifier and regressor, nearest centroid |
 | [`rubigo-svm`](crates/svm) | kernel SVM classifier and ε-SVR (SMO with second-order working-set selection), linear SVM (dual coordinate descent) |
 | [`rubigo-clustering`](crates/clustering) | k-means (k-means++), DBSCAN, Gaussian mixtures (EM), agglomerative clustering (Ward, single, complete, average) |
 | [`rubigo-reduction`](crates/reduction) | PCA (with whitening), Gaussian and sparse random projections |
 | [`rubigo-preprocessing`](crates/preprocessing) | standard, min-max, max-abs and robust scalers, normaliser, one-hot encoder, polynomial features, imputer, label encoder |
-| [`rubigo-autograd`](crates/autograd) | n-dimensional tensors with reverse-mode autodiff and broadcasting, `Linear` / `LayerNorm` / `Dropout` modules, SGD, Adam, AdamW, MLP classifier and regressor |
+| [`rubigo-autograd`](crates/autograd) | n-dimensional tensors with reverse-mode autodiff and broadcasting, `Linear` / `LayerNorm` / `Dropout` modules, SGD, Adam, AdamW, RMSprop, MLP classifier and regressor |
 | [`rubigo-nn`](crates/nn) | CNN layers (Conv2d, BatchNorm, residual blocks, pooling), losses, optimizers, learning-rate schedules, multi-threaded training |
 | [`rubigo-vision`](crates/vision) | JPEG, PNG, BMP and PPM codecs, CIFAR-10/100, a pre-trained CNN that recognises animals (81% on 6 classes) |
 | [`rubigo`](crates/rubigo) | all of the above in one crate, each family behind a Cargo feature |

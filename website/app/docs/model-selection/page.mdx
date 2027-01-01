@@ -25,7 +25,10 @@ The score is any function of the fitted model and the validation fold, so you ch
 metric: accuracy, R², negative mean squared error, macro F1, …
 
 `fold(k)` does not shuffle. Shuffle once first (`data.shuffle(&mut rng)`) if the rows are
-ordered, for example sorted by class.
+ordered.
+
+For classification, `stratified_cross_validate` takes the same arguments but gives every fold
+the same share of each class. Use it when a class is rare or the rows are sorted by class.
 
 `k` must be at least 2 and at most the number of rows; otherwise `cross_validate` returns
 `Error::InvalidParameter`.

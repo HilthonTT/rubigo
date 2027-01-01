@@ -16,8 +16,10 @@ Run it with `cargo run --release -- <COMMAND>`, or install it with
 ## CSV files
 
 The delimiter (`,`, `;` or tab) and a header row are detected; fields may be quoted, and
-quoted fields may contain line breaks. A missing value is reported as an error. Every
-column except the target must be numeric. The target can be text (`setosa`, `spam`, …).
+quoted fields may contain line breaks. Every column except the target must be numeric. An empty
+cell, `NA`, `N/A`, `NaN`, `null`, `none` or `?` is a missing value, which `fit` and `cluster`
+fill with the column median (for `fit`, that of the training folds). The target can be text
+(`setosa`, `spam`, …), but a row without one is an error.
 
 ## `fit`
 
@@ -46,7 +48,7 @@ forest             96.7% ±  3.3%           0.00s
 | `--seed <N>` | 42 | for the shuffle and the models |
 
 The rows are shuffled once, then each model is fitted behind a `StandardScaler` on the
-training folds (a [pipeline](/docs/pipelines/), so nothing leaks). Classification is scored by
+training folds (a [pipeline](/docs/pipelines/), so nothing leaks). Classification uses stratified folds and is scored by
 accuracy, regression by R². A model that fails on the data (for example ordinary least squares
 with collinear columns) is listed as failed with the reason; the others still run.
 
@@ -66,6 +68,8 @@ with collinear columns) is listed as failed with the reason; the others still ru
 | `svm` | kernel SVM (RBF) | `boosting` | gradient-boosted trees |
 | `linear-svm` | linear SVM | `svr` | support vector regression (RBF) |
 | `mlp` | multi-layer perceptron (autograd) | `mlp` | multi-layer perceptron (autograd) |
+| `extra-trees` | extremely randomised trees (100) | `extra-trees` | extremely randomised trees (100) |
+| `adaboost` | AdaBoost (up to 50 trees of depth 2) | | |
 
 ## `cluster`
 
@@ -83,6 +87,7 @@ cluster       rows
 
 silhouette score: 0.625
 adjusted Rand index vs --target: 0.980
+normalised mutual information: 0.970
 ```
 
 | Option | Default | |
@@ -91,7 +96,7 @@ adjusted Rand index vs --target: 0.980
 | `--k <N>` | 3 | clusters for k-means, the mixture and agglomerative |
 | `--eps <R>`, `--min-points <N>` | 0.5, 5 | DBSCAN |
 | `--linkage` | `ward` | agglomerative: `ward`, `single`, `complete`, `average` |
-| `--target <COLUMN>` | none | left out of the features and compared with the clusters (adjusted Rand index) |
+| `--target <COLUMN>` | none | left out of the features and compared with the clusters (adjusted Rand index, normalised mutual information) |
 | `--no-scale` | off | skip standardising the features |
 | `--out <FILE>` | none | write the rows plus a `cluster` column (`noise` for DBSCAN outliers) |
 

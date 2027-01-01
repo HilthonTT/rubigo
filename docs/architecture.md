@@ -58,7 +58,10 @@ it, in a fixed order. That makes the results identical whatever the number of th
 - **Trees** share one CART engine: every node sorts each candidate feature once and sweeps
   the thresholds with running statistics (class counts or moments), so a split costs
   O(n log n) per feature. Forests and boosting reuse the same engine; boosting fits
-  regression trees to gradients and sets the leaves with a Newton step.
+  regression trees to gradients and sets the leaves with a Newton step. Extra Trees draw one
+  random threshold per feature instead of sorting, and AdaBoost weights the records.
+- **Isolation forests** have their own small trees, which split at random without any target;
+  the mean depth at which a record is isolated gives its anomaly score.
 - **SVMs** use SMO with the second-order working-set selection of Fan, Chen & Lin (the libsvm
   algorithm) and an LRU cache of kernel rows; `LinearSvc` uses the dual coordinate descent of
   liblinear.

@@ -11,6 +11,9 @@ Everything is in `rubigo::metrics`.
 | `accuracy(actual, predicted)` | the fraction of correct labels |
 | `log_loss(actual, probabilities)` | cross-entropy of the predicted class probabilities (a rows × classes `Matrix`, as from `predict_proba`) |
 | `roc_auc(actual, scores)` | area under the ROC curve for a binary problem, from a score per row (higher means class 1) |
+| `roc_curve(actual, scores)` | the points of that curve, with their thresholds |
+| `average_precision(actual, scores)` | area under the precision-recall curve; more telling than ROC AUC when class 1 is rare |
+| `top_k_accuracy(actual, probabilities, k)` | how often the right class is among the `k` most probable |
 
 ```rust
 use rubigo::metrics::{accuracy, log_loss, roc_auc};
@@ -47,7 +50,7 @@ println!("{}", cm.render(test.target_names()));
 |--------|---|
 | `accuracy()` | as above |
 | `precision(c)`, `recall(c)`, `f1_score(c)` | for one class |
-| `macro_precision()`, `macro_recall()`, `macro_f1()` | unweighted means over the classes |
+| `macro_precision()`, `macro_recall()`, `macro_f1()` | unweighted means over the classes that occur |
 | `mcc()` | Matthews correlation coefficient, robust to unbalanced classes |
 | `render(&labels)` | a printable table |
 | `record(actual, predicted)`, `merge(&other)` | build one up incrementally |
@@ -59,6 +62,7 @@ println!("{}", cm.render(test.target_names()));
 | `mean_squared_error(actual, predicted)` | |
 | `root_mean_squared_error(actual, predicted)` | in the units of the target |
 | `mean_absolute_error(actual, predicted)` | less sensitive to outliers |
+| `median_absolute_error(actual, predicted)` | not affected by a minority of outliers |
 | `r2_score(actual, predicted)` | coefficient of determination: 1 is perfect, 0 is no better than predicting the mean |
 
 ## Clustering
@@ -67,6 +71,7 @@ println!("{}", cm.render(test.target_names()));
 |----------|---|
 | `silhouette_score(records, labels)` | how well separated the clusters are, from −1 to 1, with no ground truth needed. Labels are `Option<usize>`; `None` (DBSCAN noise) rows are left out |
 | `adjusted_rand_index(a, b)` | agreement between two labelings, corrected for chance: 1 is identical, about 0 is random |
+| `normalized_mutual_information(a, b)` | shared information from 0 to 1, not corrected for chance |
 
 ```rust
 use rubigo::metrics::{adjusted_rand_index, silhouette_score};

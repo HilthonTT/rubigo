@@ -45,7 +45,7 @@ const features: Feature[] = [
         title: "Trees & ensembles",
         crate: "rubigo-trees",
         href: "/docs/trees/",
-        body: "CART decision trees, parallel random forests with out-of-bag scores, and gradient boosting.",
+        body: "CART decision trees, parallel random forests with out-of-bag scores, gradient boosting, AdaBoost and isolation forests.",
     },
     {
         icon: Percent,

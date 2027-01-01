@@ -87,6 +87,10 @@ use rubigo::preprocessing::{SimpleImputer, Strategy};
 let imputer = SimpleImputer::params().strategy(Strategy::Median).fit(&train)?;
 ```
 
+To load a CSV file with gaps, allow them first:
+`Csv::read("data.csv")?.allow_missing(true).classification(None)?` reads empty cells, `NA`, `?`
+and the like as NaN.
+
 Strategies: `Mean` (default), `Median`, `MostFrequent` and `Constant(value)`.
 
 ## Label encoding

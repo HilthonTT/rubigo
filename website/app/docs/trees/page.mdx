@@ -2,15 +2,17 @@ export const metadata = { title: "Trees & ensembles" };
 
 # Trees & ensembles
 
-`rubigo::trees` (crate `rubigo-trees`): CART decision trees and two ensembles built on them.
+`rubigo::trees` (crate `rubigo-trees`): CART decision trees and the ensembles built on them.
 
 | Model | Task |
 |-------|------|
 | `DecisionTreeClassifier`, `DecisionTreeRegressor` | one CART tree |
 | `RandomForestClassifier`, `RandomForestRegressor` | many de-correlated trees, averaged |
 | `GradientBoostingClassifier`, `GradientBoostingRegressor` | shallow trees fitted one after another to the remaining error |
+| `AdaBoostClassifier` | stumps fitted one after another to reweighted rows |
+| `IsolationForest` | outlier detection, without targets |
 
-All six classifiers and regressors implement `Fit` and `Predict`; the classifiers also
+All the classifiers and regressors implement `Fit` and `Predict`; the classifiers also
 implement `PredictProba`.
 
 ## Decision trees
@@ -39,7 +41,8 @@ println!("importances {:?}", tree.feature_importances());
 | `min_samples_leaf` | 1 | every leaf keeps at least this many rows |
 | `min_impurity_decrease` | 0 | a split must reduce the impurity by this much |
 | `max_features` | `All` | features tried per split: `MaxFeatures::All`, `Sqrt` or `Log2` |
-| `seed` | 0 | for the feature subsampling |
+| `splitter` | `Best` | `Splitter::Random` draws one random threshold per feature instead of trying all |
+| `seed` | 0 | for the feature subsampling and random thresholds |
 
 **How it works.** Every node sorts each candidate feature once and sweeps the thresholds with
 running statistics (class counts or moments), so finding a split costs O(n log n) per feature.
@@ -74,6 +77,16 @@ training: a free estimate of the test accuracy (or R²) without a validation spl
 Every tree gets its own generator derived from the seed in a fixed order, so the forest is
 **identical for any thread count**.
 
+### Extra Trees
+
+`extra_trees()` in place of `params()` gives the settings for extremely randomised trees: random
+thresholds, and every tree sees all the rows (so there is no out-of-bag score). They are usually
+about as accurate as a random forest and faster to train.
+
+```rust
+let model = RandomForestClassifier::extra_trees().n_trees(200).seed(7).fit(&train)?;
+```
+
 ## Gradient boosting
 
 Boosting fits shallow regression trees one after another, each to the gradient of the loss of
@@ -103,5 +116,48 @@ println!("final training loss {:?}", model.train_loss().last());
 | `seed` | 0 | |
 
 `train_loss()` holds the training loss after every stage, to plot the learning curve.
+
+## AdaBoost
+
+`AdaBoostClassifier` fits small trees one after another. After each, the rows it got wrong gain
+weight, so the next tree concentrates on them; better trees get a larger vote (SAMME, for any
+number of classes).
+
+```rust
+use rubigo::trees::AdaBoostClassifier;
+
+let model = AdaBoostClassifier::params().n_estimators(100).max_depth(2).fit(&train)?;
+println!("{} trees, votes {:?}", model.trees().len(), model.estimator_weights());
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `n_estimators` | 50 | at most; stops early at a perfect tree or one no better than chance |
+| `learning_rate` | 1.0 | shrinks the votes and the changes of the weights |
+| `max_depth` | 1 | depth of every tree; 2 or 3 often helps with several classes |
+| `min_samples_leaf` | 1 | |
+
+`predict_proba` returns each class's share of the votes, which ranks rows well but is not a
+calibrated probability.
+
+## Outlier detection
+
+`IsolationForest` splits the rows at random until each one is alone. Outliers are isolated after
+a few splits, so a short average path means an anomaly. It ignores the targets.
+
+```rust
+use rubigo::trees::IsolationForest;
+
+let forest = IsolationForest::params().contamination(Some(0.01)).fit(&data)?;
+let scores = forest.score_samples(data.records());       // near 1: outlier
+let outliers: Vec<bool> = forest.predict(data.records());
+```
+
+| Setter | Default | |
+|--------|---------|---|
+| `n_trees` | 100 | |
+| `max_samples` | 256 | rows each tree sees |
+| `contamination` | `None` | expected share of outliers, which sets the threshold; `None` uses a score of 0.5 |
+| `threads`, `seed` | all cores, 0 | |
 
 Example: `cargo run --release -p rubigo-trees --example compare_trees`.

@@ -66,17 +66,19 @@ no_grad(|| {
 |--------|---|
 | `Linear::new(inputs, outputs, &mut rng)` | a fully connected layer; `with_init` chooses `Init::KaimingNormal` (default) or `Init::XavierUniform` |
 | `Sequential` | chains modules: `Sequential::new().add(…).add(…)` |
-| `Relu`, `Tanh`, `Sigmoid`, `Gelu` | activations |
+| `Relu`, `Tanh`, `Sigmoid`, `Gelu`, `Silu`, `Softplus`, `Elu` | activations |
 | `Dropout::new(p, seed)` | active in training mode only |
 | `LayerNorm::new(features)` | normalises each row, with a learned scale and shift |
 
 ## Losses and optimizers
 
 `rubigo::autograd::loss` has `cross_entropy(logits, &targets)` (from raw scores, with
-log-sum-exp), `mse` and `binary_cross_entropy_with_logits`.
+log-sum-exp), `mse`, `huber(prediction, target, delta)` (robust to outliers) and
+`binary_cross_entropy_with_logits`.
 
 `rubigo::autograd::optim` has `Sgd` (with `.momentum(m)`, `.nesterov(true)` and
 `.weight_decay(w)`), `Adam` and `AdamW` (with `.betas(b1, b2)`, `.eps(e)` and
+`.weight_decay(w)`), `RmsProp` (with `.alpha(a)`, `.momentum(m)`, `.eps(e)` and
 `.weight_decay(w)`), and `clip_grad_norm(&params, max_norm)`. They all implement `Optimizer`:
 `zero_grad`, `step`, `learning_rate`, `set_learning_rate`.
 

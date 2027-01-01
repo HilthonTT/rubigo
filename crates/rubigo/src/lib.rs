@@ -9,7 +9,7 @@
 //! |---|---|---|
 //! | (root) | `rubigo-core` | [`Matrix`], [`Dataset`], traits, [`metrics`], [`model_selection`], [`datasets`], [`csv`] |
 //! | [`linear`] | `rubigo-linear` | OLS, ridge, lasso, elastic net, logistic regression |
-//! | [`trees`] | `rubigo-trees` | decision trees, random forests, gradient boosting |
+//! | [`trees`] | `rubigo-trees` | decision trees, random forests, gradient boosting, AdaBoost, isolation forests |
 //! | [`bayes`] | `rubigo-bayes` | Gaussian, multinomial and Bernoulli naive Bayes |
 //! | [`neighbors`] | `rubigo-neighbors` | k-d tree, k-nearest-neighbour classifier and regressor |
 //! | [`clustering`] | `rubigo-clustering` | k-means, DBSCAN, Gaussian mixtures, agglomerative |
