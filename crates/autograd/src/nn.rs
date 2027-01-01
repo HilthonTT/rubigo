@@ -225,6 +225,22 @@ activation_module!(
     |x| x.gelu()
 );
 
+activation_module!(
+    /// [`Tensor::silu`] as a module.
+    Silu,
+    |x| x.silu()
+);
+activation_module!(
+    /// [`Tensor::softplus`] as a module.
+    Softplus,
+    |x| x.softplus()
+);
+activation_module!(
+    /// [`Tensor::elu`] with `α = 1` as a module.
+    Elu,
+    |x| x.elu(1.0)
+);
+
 /// Inverted dropout: in training mode, zeroes each element with probability `p` and
 /// scales the survivors by `1 / (1 − p)`; in evaluation mode, the identity.
 /// Starts in training mode.

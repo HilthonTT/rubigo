@@ -333,6 +333,102 @@ impl Optimizer for AdamW {
     }
 }
 
+/// RMSprop (Hinton, 2012) with optional momentum and L2 weight decay, matching
+/// `torch.optim.RMSprop`: `v ← αv + (1 − α)g²`, then a step along `g / (√v + ε)`.
+///
+/// Dividing by the recent size of each gradient gives every parameter its own step size,
+/// without Adam's bias correction or running mean of the gradient.
+#[derive(Clone, Debug)]
+pub struct RmsProp {
+    params: Vec<Tensor>,
+    learning_rate: f64,
+    alpha: f64,
+    eps: f64,
+    momentum: f64,
+    weight_decay: f64,
+    square_avg: Vec<Vec<f64>>,
+    velocity: Vec<Vec<f64>>,
+}
+
+impl RmsProp {
+    /// RMSprop with learning rate `learning_rate` (0.01 is the usual default).
+    pub fn new(params: Vec<Tensor>, learning_rate: f64) -> RmsProp {
+        RmsProp {
+            params,
+            learning_rate,
+            alpha: 0.99,
+            eps: 1e-8,
+            momentum: 0.0,
+            weight_decay: 0.0,
+            square_avg: Vec::new(),
+            velocity: Vec::new(),
+        }
+    }
+
+    /// Decay rate `α` of the running mean of squared gradients (default 0.99).
+    pub fn alpha(mut self, alpha: f64) -> RmsProp {
+        self.alpha = alpha;
+        self
+    }
+
+    /// Term added to the denominator for stability (default 1e-8).
+    pub fn eps(mut self, eps: f64) -> RmsProp {
+        self.eps = eps;
+        self
+    }
+
+    /// Momentum factor (default 0).
+    pub fn momentum(mut self, momentum: f64) -> RmsProp {
+        self.momentum = momentum;
+        self
+    }
+
+    /// L2 penalty `λ` added to the gradient (default 0).
+    pub fn weight_decay(mut self, weight_decay: f64) -> RmsProp {
+        self.weight_decay = weight_decay;
+        self
+    }
+}
+
+impl Optimizer for RmsProp {
+    fn step(&mut self) {
+        state_for(&mut self.square_avg, &self.params);
+        state_for(&mut self.velocity, &self.params);
+        for ((p, square_avg), velocity) in self
+            .params
+            .iter()
+            .zip(&mut self.square_avg)
+            .zip(&mut self.velocity)
+        {
+            let Some(grad) = p.grad() else { continue };
+            let mut theta = p.data_mut();
+            for (((t, mut g), s), v) in theta
+                .iter_mut()
+                .zip(grad)
+                .zip(square_avg.iter_mut())
+                .zip(velocity.iter_mut())
+            {
+                g += self.weight_decay * *t;
+                *s = self.alpha * *s + (1.0 - self.alpha) * g * g;
+                *v = self.momentum * *v + g / (s.sqrt() + self.eps);
+                *t -= self.learning_rate * *v;
+            }
+        }
+    }
+
+    fn parameters(&self) -> &[Tensor] {
+        &self.params
+    }
+
+    fn learning_rate(&self) -> f64 {
+        self.learning_rate
+    }
+
+    fn set_learning_rate(&mut self, learning_rate: f64) {
+        self.learning_rate = learning_rate;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -359,5 +455,18 @@ mod tests {
         p.set_grad(Some(vec![0.1, 0.2]));
         clip_grad_norm(std::slice::from_ref(&p), 1.0);
         assert_eq!(p.grad().unwrap(), [0.1, 0.2]);
+    }
+
+    #[test]
+    fn rmsprop_takes_the_documented_steps() {
+        let p = Tensor::param(vec![1.0], &[1]);
+        let mut opt = RmsProp::new(vec![p.clone()], 0.1).alpha(0.9).momentum(0.5);
+        p.set_grad(Some(vec![2.0]));
+        opt.step(); // v = 0.1 · 4, step = 2 / √0.4
+        let first = 2.0 / 0.4f64.sqrt();
+        assert!((p.item() - (1.0 - 0.1 * first)).abs() < 1e-7);
+        opt.step(); // v = 0.9 · 0.4 + 0.1 · 4
+        let second = 0.5 * first + 2.0 / 0.76f64.sqrt();
+        assert!((p.item() - (1.0 - 0.1 * (first + second))).abs() < 1e-7);
     }
 }

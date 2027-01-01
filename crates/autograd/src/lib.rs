@@ -7,10 +7,10 @@
 //!   and [`softmax`](Tensor::softmax); [`backward`](Tensor::backward) fills the leaves'
 //!   [`grad`](Tensor::grad)
 //! * [`no_grad`] to compute without building a graph, [`gradcheck`] to verify gradients
-//! * [`loss`]: cross-entropy, MSE and binary cross-entropy with logits
+//! * [`loss`]: cross-entropy, MSE, Huber and binary cross-entropy with logits
 //! * [`nn`]: [`Module`](nn::Module)s such as [`Linear`](nn::Linear) and
 //!   [`Sequential`](nn::Sequential); [`optim`]: [`Sgd`](optim::Sgd),
-//!   [`Adam`](optim::Adam) and [`AdamW`](optim::AdamW)
+//!   [`Adam`](optim::Adam), [`AdamW`](optim::AdamW) and [`RmsProp`](optim::RmsProp)
 //! * [`MlpClassifier`] and [`MlpRegressor`]: ready-made networks behind the Rubigo
 //!   [`Fit`](rubigo_core::Fit) / [`Predict`](rubigo_core::Predict) traits
 //!

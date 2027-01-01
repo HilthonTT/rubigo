@@ -312,6 +312,37 @@ impl Tensor {
         )
     }
 
+    /// SiLU, also called swish (Ramachandran et al., 2017): `x · sigmoid(x)`.
+    pub fn silu(&self) -> Tensor {
+        self.unary(
+            "silu",
+            |x| x * sigmoid(x),
+            |x, _| {
+                let s = sigmoid(x);
+                s + x * s * (1.0 - s)
+            },
+        )
+    }
+
+    /// Softplus, a smooth ReLU: `ln(1 + eˣ)`, computed without overflow. Its derivative is
+    /// the [`sigmoid`](Self::sigmoid).
+    pub fn softplus(&self) -> Tensor {
+        self.unary(
+            "softplus",
+            |x| x.max(0.0) + (-x.abs()).exp().ln_1p(),
+            |x, _| sigmoid(x),
+        )
+    }
+
+    /// ELU (Clevert et al., 2016): `x` for positive `x`, `α(eˣ − 1)` otherwise.
+    pub fn elu(&self, alpha: f64) -> Tensor {
+        self.unary(
+            "elu",
+            move |x| if x > 0.0 { x } else { alpha * x.exp_m1() },
+            move |x, _| if x > 0.0 { 1.0 } else { alpha * x.exp() },
+        )
+    }
+
     // ------------------------------------------------------------------ matrix products
 
     /// Matrix product, following NumPy's `matmul` rules:

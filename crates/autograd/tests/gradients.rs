@@ -2,7 +2,7 @@
 
 use std::slice::from_ref;
 
-use rubigo_autograd::loss::{binary_cross_entropy_with_logits, cross_entropy, mse};
+use rubigo_autograd::loss::{binary_cross_entropy_with_logits, cross_entropy, huber, mse};
 use rubigo_autograd::nn::{LayerNorm, Linear, Module, Sequential, Tanh};
 use rubigo_autograd::{Tensor, gradcheck};
 use rubigo_core::Rng;
@@ -248,6 +248,27 @@ fn reused_inputs_and_composite_expressions() {
         },
         &[x],
     );
+}
+
+#[test]
+fn smooth_activations() {
+    let x = randn(&[3, 4], 60);
+    check(|t| t[0].silu(), from_ref(&x));
+    check(|t| t[0].softplus(), from_ref(&x));
+    check(|t| t[0].elu(0.7), &[x]);
+    // Far from zero they neither overflow nor lose their limits.
+    let far = Tensor::new(vec![-800.0, 800.0], &[2]);
+    assert_eq!(far.silu().to_vec(), [0.0, 800.0]);
+    assert_eq!(far.softplus().to_vec(), [0.0, 800.0]);
+    assert_eq!(far.elu(1.0).to_vec(), [-1.0, 800.0]);
+}
+
+#[test]
+fn huber_loss() {
+    // Errors on both sides of delta, and gradients for the target too.
+    let x = Tensor::param(vec![0.3, -2.0, 4.0, 0.1], &[4]);
+    let y = Tensor::param(vec![0.0, 1.0, 0.5, 0.2], &[4]);
+    check(|t| huber(&t[0], &t[1], 1.0), &[x, y]);
 }
 
 #[test]

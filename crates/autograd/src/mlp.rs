@@ -43,6 +43,8 @@ pub enum Activation {
     Sigmoid,
     /// GELU (tanh approximation); weights use Kaiming initialisation.
     Gelu,
+    /// SiLU / swish; weights use Kaiming initialisation.
+    Silu,
 }
 
 impl Activation {
@@ -53,12 +55,13 @@ impl Activation {
             Activation::Tanh => x.tanh(),
             Activation::Sigmoid => x.sigmoid(),
             Activation::Gelu => x.gelu(),
+            Activation::Silu => x.silu(),
         }
     }
 
     fn init(self) -> Init {
         match self {
-            Activation::Relu | Activation::Gelu => Init::KaimingNormal,
+            Activation::Relu | Activation::Gelu | Activation::Silu => Init::KaimingNormal,
             Activation::Tanh | Activation::Sigmoid => Init::XavierUniform,
         }
     }

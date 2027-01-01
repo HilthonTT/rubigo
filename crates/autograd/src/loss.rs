@@ -79,6 +79,70 @@ pub fn mse(prediction: &Tensor, target: &Tensor) -> Tensor {
     (prediction - target).powf(2.0).mean()
 }
 
+/// Huber loss, averaged over all elements: `½e²` for errors `e = prediction − target` up
+/// to `delta`, `delta · (|e| − ½delta)` beyond.
+///
+/// Quadratic near the target like [`mse`] but linear far from it, so a few outliers
+/// cannot dominate the gradient.
+///
+/// ```
+/// use rubigo_autograd::{Tensor, loss::huber};
+/// let prediction = Tensor::param(vec![0.5, 10.0], &[2]);
+/// let loss = huber(&prediction, &Tensor::zeros(&[2]), 1.0);
+/// assert_eq!(loss.item(), (0.125 + 9.5) / 2.0);
+/// loss.backward();
+/// assert_eq!(prediction.grad().unwrap(), vec![0.25, 0.5]);
+/// ```
+///
+/// # Panics
+///
+/// If the shapes differ or `delta` is not positive.
+pub fn huber(prediction: &Tensor, target: &Tensor, delta: f64) -> Tensor {
+    assert_eq!(
+        prediction.shape(),
+        target.shape(),
+        "huber: prediction and target shapes differ"
+    );
+    assert!(delta > 0.0, "huber: delta must be positive, got {delta}");
+    let n = prediction.numel().max(1) as f64;
+    let loss = {
+        let (x, y) = (prediction.data(), target.data());
+        let total: f64 = x
+            .iter()
+            .zip(y.iter())
+            .map(|(x, y)| {
+                let e = (x - y).abs();
+                if e <= delta {
+                    0.5 * e * e
+                } else {
+                    delta * (e - 0.5 * delta)
+                }
+            })
+            .sum();
+        total / n
+    };
+    Tensor::from_op(
+        vec![loss],
+        Vec::new(),
+        vec![prediction.clone(), target.clone()],
+        "huber",
+        move |grad, _, parents| {
+            // The derivative is the error itself, clipped to ±delta.
+            let (x, y) = (parents[0].data(), parents[1].data());
+            let side = |sign: f64| {
+                let errors = x.iter().zip(y.iter()).map(|(x, y)| x - y);
+                errors
+                    .map(|e| sign * grad[0] / n * e.clamp(-delta, delta))
+                    .collect()
+            };
+            vec![
+                parents[0].needs_grad().then(|| side(1.0)),
+                parents[1].needs_grad().then(|| side(-1.0)),
+            ]
+        },
+    )
+}
+
 /// Binary cross-entropy on raw scores (logits) with targets in `[0, 1]`, averaged over
 /// all elements: `mean(max(x, 0) − x·y + ln(1 + e^(−|x|)))`.
 ///
